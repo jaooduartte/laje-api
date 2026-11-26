@@ -1,3 +1,4 @@
+// SOBRE A ARQUITETURA: Arquivo responsável por implementar o repositório de autenticação da API, incluindo a persistência e recuperação de contas administrativas, sessões e permissões no banco de dados. O repositório utiliza transações para garantir a consistência dos dados e registra logs de auditoria para ações críticas, como login e alteração de senha.
 import type { DatabaseConnection, DatabaseQueryExecutor } from "../../database/types.js";
 import type {
   AdminPermission,
@@ -66,6 +67,7 @@ export class AuthRepository implements AuthRepositoryPort {
   constructor(private readonly database: DatabaseConnection) {}
 
   async findAccountByIdentifier(identifier: string): Promise<AuthAccountRecord | null> {
+    // Consulta ao banco de dados para encontrar uma conta administrativa com base no identificador fornecido (login ou email). Proteção contra SQL Injection é garantida pelo uso de parâmetros na consulta.
     const result = await this.database.query<AccountRow>(
       `SELECT
          aup.user_id::text AS user_id,

@@ -1,3 +1,4 @@
+// SOBRE A ARQUITETURA: Arquivo responsável por definir as rotas de autenticação da API, incluindo login, criação de sessão, atualização de senha e obtenção de informações do usuário autenticado. As rotas são protegidas por limites de taxa para evitar abuso e ataques de força bruta, e algumas rotas exigem autenticação para acesso.
 import { Router } from "express";
 
 import { rateLimit } from "express-rate-limit";

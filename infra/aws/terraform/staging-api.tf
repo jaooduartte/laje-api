@@ -302,6 +302,25 @@ resource "aws_iam_role_policy" "ecs_task_bracket_preview_drain" {
   })
 }
 
+resource "aws_iam_role_policy" "ecs_task_execute_command" {
+  name = "ecs-exec-ssmmessages"
+  role = aws_iam_role.ecs_task.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = [
+        "ssmmessages:CreateControlChannel",
+        "ssmmessages:CreateDataChannel",
+        "ssmmessages:OpenControlChannel",
+        "ssmmessages:OpenDataChannel"
+      ]
+      Resource = "*"
+    }]
+  })
+}
+
 resource "aws_iam_role_policy" "ecs_execution_rds_secret" {
   name = "${local.name_prefix}-rds-secret"
   role = aws_iam_role.ecs_execution.id
@@ -527,11 +546,13 @@ resource "aws_service_discovery_service" "api" {
 resource "aws_ecs_service" "api" {
   count = var.staging_api_enabled ? 1 : 0
 
-  name            = "${local.name_prefix}-api"
-  cluster         = aws_ecs_cluster.api.id
-  task_definition = aws_ecs_task_definition.api.arn
-  desired_count   = var.staging_api_desired_count
-  launch_type     = "FARGATE"
+  name                   = "${local.name_prefix}-api"
+  cluster                = aws_ecs_cluster.api.id
+  task_definition        = aws_ecs_task_definition.api.arn
+  desired_count          = var.staging_api_desired_count
+  launch_type            = "FARGATE"
+  enable_execute_command = true
+  force_new_deployment   = true
 
   # Keep one healthy task while a replacement loads the rotated RDS secret.
   # Briefly permits two staging tasks during a controlled rolling deployment.
@@ -571,7 +592,8 @@ resource "aws_ecs_service" "api" {
     aws_iam_role_policy_attachment.ecs_execution,
     aws_iam_role_policy.ecs_execution_rds_secret,
     aws_iam_role_policy.ecs_task_bracket_preview,
-    aws_iam_role_policy.ecs_task_bracket_preview_drain
+    aws_iam_role_policy.ecs_task_bracket_preview_drain,
+    aws_iam_role_policy.ecs_task_execute_command
   ]
 
   tags = {

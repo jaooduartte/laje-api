@@ -72,6 +72,18 @@ Use `.env.example` como lista das variáveis locais esperadas. Preencha os valor
 
 O script existente `npm run dev:aws` verifica a conta esperada, prepara a conexão pelo AWS Systems Manager Session Manager e abre o túnel para o RDS em `127.0.0.1:15432`. São necessários AWS CLI, Session Manager Plugin, identidade AWS válida e permissões do ambiente.
 
+O túnel usa ECS Exec na task Fargate. O serviço precisa ter `enable_execute_command` ativo, a role da task precisa das permissões `ssmmessages:CreateControlChannel`, `CreateDataChannel`, `OpenControlChannel` e `OpenDataChannel`, e uma task recém-iniciada precisa mostrar o agente `ExecuteCommandAgent` como `RUNNING`. O Terraform do repositório configura esses requisitos e força uma nova implantação quando aplicado. `npm run aws:on` não aplica Terraform. Tasks que já estavam executando antes da ativação do ECS Exec não passam a suportá-lo retroativamente.
+
+Se a sessão AWS expirar, reautentique o AWS CLI (`aws login`) antes de consultar ou abrir o túnel. Para verificar o ECS Exec no serviço e na task:
+
+```bash
+aws ecs describe-services --cluster laje-staging-api --services laje-staging-api --region sa-east-1 --query 'services[0].enableExecuteCommand'
+TASK_ARN="$(aws ecs list-tasks --cluster laje-staging-api --service-name laje-staging-api --desired-status RUNNING --region sa-east-1 --query 'taskArns[0]' --output text)"
+aws ecs describe-tasks --cluster laje-staging-api --tasks "$TASK_ARN" --region sa-east-1 --query 'tasks[0].{exec:enableExecuteCommand,agents:containers[].managedAgents}'
+```
+
+O RDS rotaciona a senha mestre automaticamente. Antes de iniciar a API local ou após um erro `28P01`, execute `npm run password` no repositório `laje-api`. O comando valida a conta configurada, abre `aws login` somente se a sessão estiver expirada, busca `AWSCURRENT` no Secrets Manager e atualiza apenas `DATABASE_PASSWORD` em `.env`. A senha não é exibida; use `npm run password -- --show` para mostrá-la explicitamente no terminal. O processo exige AWS CLI 2.32.0 ou mais recente quando precisar autenticar, além de `secretsmanager:GetSecretValue` e `kms:Decrypt` se o secret usar chave KMS gerenciada pelo cliente. Ele não altera a senha nem outros recursos AWS.
+
 Em outro terminal, execute `npm run dev` para iniciar a API local. Configure o frontend local para encaminhar `/api/v1` ao endereço da API local (`http://localhost:3100`) ou ao endpoint AWS, conforme o fluxo escolhido. A configuração detalhada está na [Wiki de setup](https://github.com/jaooduartte/laje/wiki/Setup-e-Configura%C3%A7%C3%A3o-do-Ambiente).
 
 O banco é compartilhado entre desenvolvimento local e frontend publicado do TCC. Use somente contas e registros de homologação identificáveis e preserve os dados históricos da demonstração. Não execute migrations ou operações de escrita remota sem autorização específica.

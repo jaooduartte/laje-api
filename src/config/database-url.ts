@@ -79,6 +79,7 @@ export function resolveDatabaseUrl(input: DatabaseUrlInput): DatabaseUrlResoluti
   const user = encodeURIComponent(values.user as string);
   const password = encodeURIComponent(values.password as string);
 
+  // Montagem da URL do banco de dados PostgreSQL a partir das variáveis de ambiente fornecidas
   return {
     url: `postgresql://${user}:${password}@${host}:${port}/${database}?sslmode=${sslMode}`,
     issues: [],

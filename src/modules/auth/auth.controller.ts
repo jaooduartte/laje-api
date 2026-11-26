@@ -1,3 +1,4 @@
+// SOBRE A ARQUITETURA: Arquivo responsável por implementar o controlador de autenticação da API, incluindo a criação e gerenciamento de sessões, atualização de senha e obtenção de informações do usuário autenticado. O controlador utiliza o serviço de autenticação para realizar as operações necessárias e manipula os cookies de refresh token para manter a sessão do usuário.
 import type { Request, RequestHandler, Response } from "express";
 
 import type { AuthenticatedRequest } from "./auth.middleware.js";
@@ -26,6 +27,7 @@ export class AuthController {
     }
   };
 
+  // PRINCIPAL REGRA: Onde o backend autentica o usuário administrativo, verificando as credenciais fornecidas e criando uma sessão persistida no banco de dados. Se as credenciais forem inválidas ou a conta não estiver ativa, uma exceção é lançada. Se a autenticação for bem-sucedida, um token de acesso e um token de refresh são gerados e retornados.
   readonly createSession: RequestHandler = async (request, response, next) => {
     try {
       const { loginIdentifier, password } = parseLoginBody(request.body);

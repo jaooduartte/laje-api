@@ -1,3 +1,4 @@
+// Arquivo responsável por validar e expor as rotas da API relacionadas à prévia de chaveamento, incluindo a criação de jobs, consulta de status e detalhes, cancelamento e criação de chaveamentos a partir de jobs de prévia. As rotas garantem que apenas usuários autenticados com permissões adequadas possam acessar os endpoints, e que os parâmetros e payloads sejam validados antes do processamento.
 import { Router } from "express";
 
 import { ApiError } from "../../common/errors/api-error.js";
@@ -49,6 +50,7 @@ export function createBracketPreviewRouter(authService: AuthService): Router {
         (request.params as Record<string, unknown>).championshipId,
         "championshipId",
       );
+      // PRINCIPAL REGRA: Onde o backend recebe o payload de prévia de chaveamento, inicia um job de prévia e retorna os detalhes do job criado. O status HTTP é 202 se o job estiver na fila (QUEUED) ou 200 se já estiver em andamento.
       const payload = requireRecord(request.body, "Payload de prévia inválido.");
       const requestedBy = requireRequestUserId(request as AuthenticatedRequest);
       const job = await bracketPreviewService.start(championshipId, payload, requestedBy);

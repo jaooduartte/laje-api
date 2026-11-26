@@ -16,6 +16,8 @@ const currentSeasonResetMigrationName =
   "20261106220454_reset_current_championship_season_to_planning.sql";
 const currentSeasonResetSearchPathMigrationName =
   "20261107164222_harden_championship_status_transition_search_path.sql";
+const bracketLocationTemplateMigrationName =
+  "20261126120000_port_bracket_location_template_catalog.sql";
 
 test("LAJE-149 registers the rate limit table migration before the AWS API starts", async () => {
   const runner = await readFile(resolve("src/operations/apply-operational-migrations.ts"), "utf8");
@@ -169,5 +171,38 @@ test("registers the championship status function search path hardening", async (
   assert.match(
     migration,
     /ALTER FUNCTION public\.validate_championship_status_transition\(\) SET search_path = ''/i,
+  );
+});
+
+test("registers the AWS bracket location template catalog migration", async () => {
+  const runner = await readFile(resolve("src/operations/apply-operational-migrations.ts"), "utf8");
+  const migration = await readFile(
+    resolve("infra/database/migrations", bracketLocationTemplateMigrationName),
+    "utf8",
+  );
+  const searchPathMigrationIndex = runner.indexOf(`"${currentSeasonResetSearchPathMigrationName}"`);
+  const locationTemplateMigrationIndex = runner.indexOf(
+    `"${bracketLocationTemplateMigrationName}"`,
+  );
+  const statements = splitSqlStatements(migration);
+
+  assert.ok(searchPathMigrationIndex >= 0);
+  assert.ok(locationTemplateMigrationIndex > searchPathMigrationIndex);
+  assert.ok(statements.length >= 8);
+  assert.match(
+    migration,
+    /CREATE TABLE IF NOT EXISTS public\.championship_bracket_location_templates/i,
+  );
+  assert.match(
+    migration,
+    /CREATE TABLE IF NOT EXISTS public\.championship_bracket_location_template_courts/i,
+  );
+  assert.match(
+    migration,
+    /CREATE TABLE IF NOT EXISTS public\.championship_bracket_location_template_court_sports/i,
+  );
+  assert.match(
+    migration,
+    /CREATE OR REPLACE FUNCTION public\.save_championship_bracket_location_template/i,
   );
 });

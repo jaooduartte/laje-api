@@ -9,6 +9,7 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "dev:aws": "node scripts/start-local-api.mjs",
+    "password": "node scripts/update-local-database-password.mjs",
     "aws:on": "node scripts/manage-aws-infrastructure.mjs on",
     "aws:off": "node scripts/manage-aws-infrastructure.mjs off",
     "typecheck": "tsc --noEmit",

@@ -15,6 +15,7 @@ class BracketPreviewQueue {
         : null;
   }
 
+  // PRINCIPAL REGRA: Onde envia uma mensagem para a fila SQS para processar um job de prévia de chaveamento, com um atraso opcional em segundos. Se a fila não estiver configurada, lança um erro.
   async sendProcessJob(jobId: string, delaySeconds = 0): Promise<void> {
     if (!this.client) {
       throw new Error("Bracket preview SQS queue is not configured.");

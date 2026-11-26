@@ -1,3 +1,4 @@
+// SOBRE A ARQUITETURA: Arquivo responsável por realizar verificações intermediárias de autenticação e autorização para rotas da API, incluindo a validação de tokens de acesso, verificação de permissões e injeção de informações do usuário autenticado nas requisições. O middleware utiliza o serviço de autenticação para validar tokens JWT e garantir que apenas usuários autorizados possam acessar recursos protegidos.
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 
 import { ApiError } from "../../common/errors/api-error.js";
@@ -9,6 +10,7 @@ export interface AuthenticatedRequest extends Request {
   authPrincipal?: AuthPrincipal;
 }
 
+// PRINCIPAL REGRA: Onde o backend valida o token de acesso JWT fornecido na requisição, decodifica as informações do usuário autenticado e injeta essas informações no objeto de requisição para uso em rotas protegidas. Se o token for inválido ou expirado, uma exceção é lançada, impedindo o acesso ao recurso protegido.
 export function createRequireAuthentication(authService: AuthService): RequestHandler {
   return async (request: Request, _response: Response, next: NextFunction) => {
     try {

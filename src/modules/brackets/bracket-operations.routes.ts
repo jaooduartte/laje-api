@@ -7,6 +7,7 @@ import {
   requireInteger,
   requireRecord,
   requireUuid,
+  optionalUuid,
 } from "../../common/validation/common.schema.js";
 import { database } from "../../database/index.js";
 import {
@@ -18,7 +19,14 @@ import type { AuthService } from "../auth/auth.service.js";
 
 type RouteSpec = {
   scope:
-    "edition" | "source" | "competition" | "match" | "tie-break" | "standings" | "knockout-edition";
+    | "edition"
+    | "source"
+    | "competition"
+    | "match"
+    | "tie-break"
+    | "standings"
+    | "knockout-edition"
+    | "location-template";
   sql: string;
   parameterKind?:
     "json" | "revision" | "array" | "none" | "reconfiguration" | "reconfiguration-revision";
@@ -300,6 +308,14 @@ const OPERATIONS: Record<string, RouteSpec> = {
       $6::text, $7::uuid, $8::public.match_naipe, $9::uuid, $10::uuid
     ) AS result`,
   },
+  "location-template-save": {
+    scope: "location-template",
+    sql: "SELECT public.save_championship_bracket_location_template($1::jsonb) AS result",
+  },
+  "location-template-delete": {
+    scope: "location-template",
+    sql: "DELETE FROM public.championship_bracket_location_templates WHERE id = $1::uuid AND public.has_admin_tab_access('matches'::public.admin_panel_tab, true) RETURNING id AS result",
+  },
   "competition-settings-update": {
     scope: "competition",
     sql: `SELECT public.update_bracket_competition_settings(
@@ -505,6 +521,43 @@ export function createBracketOperationsRouter(authService: AuthService): Router 
                 uuidOrNull(body.home_team_id),
                 uuidOrNull(body.away_team_id),
               ];
+            }
+          } else if (spec.scope === "location-template") {
+            if (operation === "location-template-save") {
+              const body = requireRecord(input);
+              if (!Array.isArray(body.courts) || body.courts.length === 0) {
+                throw new ApiError(
+                  422,
+                  "VALIDATION_ERROR",
+                  "O local precisa ter ao menos uma quadra.",
+                );
+              }
+              const courts = body.courts.map((courtValue, courtIndex) => {
+                const court = requireRecord(courtValue, `Quadra ${courtIndex + 1} inválida.`);
+                if (!Array.isArray(court.sport_ids) || court.sport_ids.length === 0) {
+                  throw new ApiError(
+                    422,
+                    "VALIDATION_ERROR",
+                    "Toda quadra precisa ter ao menos uma modalidade vinculada.",
+                  );
+                }
+                return {
+                  name: stringField(court.name, `nome da quadra ${courtIndex + 1}`),
+                  sport_ids: court.sport_ids.map((sportId, sportIndex) =>
+                    requireUuid(sportId, `sport_ids[${courtIndex}][${sportIndex}]`),
+                  ),
+                };
+              });
+              values = [
+                {
+                  id: optionalUuid(body.id, "id") ?? null,
+                  name: stringField(body.name, "nome do local"),
+                  courts,
+                },
+              ];
+            } else {
+              const body = requireRecord(input);
+              values = [requireUuid(body.id, "id")];
             }
           } else if (spec.scope === "competition") {
             const id = requireUuid(payload.competitionId, "competitionId");

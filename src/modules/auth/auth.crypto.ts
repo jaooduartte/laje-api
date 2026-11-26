@@ -43,6 +43,7 @@ function scryptAsync(password: string, salt: Buffer): Promise<Buffer> {
 }
 
 export async function hashPassword(password: string): Promise<string> {
+  // Gera um salt aleatório e deriva uma chave usando o algoritmo scrypt para criar um hash seguro da senha. O hash resultante é formatado como uma string que inclui os parâmetros do scrypt, o salt e a chave derivada, separados por "$".
   const salt = randomBytes(16);
   const derivedKey = await scryptAsync(password, salt);
   return [

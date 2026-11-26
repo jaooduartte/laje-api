@@ -32,6 +32,7 @@ export interface PostgresAdapterOptions {
 class PostgresQueryAdapter implements DatabaseQueryAdapter {
   constructor(protected readonly sql: PostgresSql) {}
 
+  // Executa uma consulta SQL usando o adaptador PostgreSQL, retornando os resultados como um objeto que contém as linhas resultantes e a contagem de linhas afetadas. A função aceita uma instrução SQL e parâmetros opcionais para evitar injeção de SQL.
   async query<Row extends DatabaseRow = DatabaseRow>(
     statement: string,
     parameters: readonly unknown[] = [],
@@ -63,6 +64,7 @@ class PostgresAdapter extends PostgresQueryAdapter implements DatabaseAdapter {
 }
 
 export function createPostgresAdapter(options: PostgresAdapterOptions): DatabaseAdapter {
+  // Onde é feito a conexão com o banco de dados da API
   const sql = postgres(options.url, {
     max: options.maxConnections,
     idle_timeout: options.idleTimeoutSeconds,

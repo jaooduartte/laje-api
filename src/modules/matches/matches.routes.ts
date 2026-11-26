@@ -478,6 +478,7 @@ async function persistScoreboardPatch(
   const assignments = entries.map(
     ([property], index) => `${columnByProperty[property]} = $${index + 2}`,
   );
+  // EXEMPLO: Onde o backend atualiza o placar do jogo no banco de dados, garantindo que a atualização ocorra apenas se o status do jogo for o esperado (LIVE ou SCHEDULED). Se não houver linhas afetadas, significa que houve uma alteração concorrente e uma exceção é lançada.
   const result = await executor.query(
     `UPDATE public.matches SET ${assignments.join(", ")}, updated_at = now()
      WHERE id = $1 AND status = $${entries.length + 2}::public.match_status
@@ -782,7 +783,7 @@ export function createMatchesRouter(authService: AuthService): Router {
   const router = Router();
   const requireAuthentication = createRequireAuthentication(authService);
   const requireControlView = [requireAuthentication, requirePermission("control", "VIEW")] as const;
-  const requireControlEdit = [requireAuthentication, requirePermission("control", "EDIT")] as const;
+  const requireControlEdit = [requireAuthentication, requirePermission("control", "EDIT")] as const; // O que impede de qualquer um de alterar um jogo sem autorização.
   const requireScoreSheetReviewView = [
     requireAuthentication,
     requirePermission("score_sheet_review", "VIEW"),
@@ -1317,6 +1318,7 @@ export function createMatchesRouter(authService: AuthService): Router {
     }
   });
 
+  // EXEMPLO: Onde o backend recebe o patch do placar operacional, que é o que o operador de controle vê na tela.
   router.patch("/:matchId/scoreboard", ...requireControlEdit, async (request, response, next) => {
     try {
       const matchId = requireUuid(request.params.matchId, "matchId");

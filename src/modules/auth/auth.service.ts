@@ -1,3 +1,4 @@
+// SOBRE A ARQUITETURA: Arquivo responsável por executar as regras de negócio relacionadas à autenticação da API, incluindo a criação e gerenciamento de sessões, atualização de senha e obtenção de informações do usuário autenticado. O serviço utiliza o repositório de autenticação para interagir com o banco de dados e manipula tokens JWT e cookies de refresh token para manter a sessão do usuário.
 import { ApiError } from "../../common/errors/api-error.js";
 import {
   createAccessToken,
@@ -50,6 +51,7 @@ export class AuthService {
     };
   }
 
+  // PRINCIPAL REGRA: Onde o backend autentica o usuário administrativo, verificando as credenciais fornecidas e criando uma sessão persistida no banco de dados. Se as credenciais forem inválidas ou a conta não estiver ativa, uma exceção é lançada. Se a autenticação for bem-sucedida, um token de acesso e um token de refresh são gerados e retornados.
   async createSession(identifier: string, password: string): Promise<AuthSessionResult> {
     this.ensureEnabled();
     const account = await this.repository.findAccountByIdentifier(identifier.trim().toLowerCase());

@@ -1,3 +1,4 @@
+// Arquivo responsável por processar jobs de prévia de chaveamento em segundo plano, utilizando uma fila SQS para receber mensagens de jobs a serem processados. O worker gerencia o estado de drenagem, garantindo que os jobs sejam processados de forma confiável, com suporte a heartbeat, visibilidade de mensagens e recuperação em caso de falhas.
 import type { BracketPreviewWorkerDrainState } from "../../integrations/aws/dynamodb.client.js";
 import type { SqsMessage } from "../../integrations/aws/sqs.client.js";
 import { parseBracketPreviewQueueMessage } from "./bracket-preview-message.js";
@@ -161,6 +162,7 @@ export class BracketPreviewQueueWorker {
         continue;
       }
 
+      // PRINCIPAL REGRA: Onde o worker do SQS recebe mensagens da fila de prévia de chaveamento, processa cada mensagem individualmente e garante que as mensagens sejam liberadas ou reprocessadas conforme necessário. O loop continua até que seja solicitado o encerramento do worker.
       const messages = await this.queue.receiveMessages({
         waitTimeSeconds: this.options.pollWaitSeconds,
         visibilityTimeoutSeconds: this.options.visibilityTimeoutSeconds,

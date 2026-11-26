@@ -35,6 +35,7 @@ const MIGRATIONS = [
   "20261105012000_fix_knockout_match_queue_position_conflicts.sql",
   "20261106220454_reset_current_championship_season_to_planning.sql",
   "20261107164222_harden_championship_status_transition_search_path.sql",
+  "20261126120000_port_bracket_location_template_catalog.sql",
 ] as const;
 
 const MIGRATION_SCHEMA = "laje_api_internal";

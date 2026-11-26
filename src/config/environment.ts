@@ -16,6 +16,7 @@ export class ConfigurationError extends Error {
 
 const issues: string[] = [];
 
+// Funções auxiliares para ler e validar variáveis de ambiente, garantindo que os valores estejam corretos e dentro dos limites esperados.
 function raw(name: string): RawValue {
   const value = process.env[name]?.trim();
   return value && value.length > 0 ? value : undefined;
@@ -108,6 +109,7 @@ function csvOrigins(name: string): string[] | undefined {
 
 const nodeEnv = enumValue("NODE_ENV", ["development", "test", "production"] as const);
 const port = integer("PORT", 1, 65535);
+// Configurações do banco
 const databaseResolution = resolveDatabaseUrl({
   url: optional("DATABASE_URL"),
   host: optional("DATABASE_HOST"),

@@ -1,3 +1,4 @@
+// Arquivo responsável por coordenar o processamento de jobs de prévia de chaveamento, incluindo a leitura de mensagens da fila SQS, o gerenciamento do estado de drenagem e a execução do processamento de cada job. O worker garante que os jobs sejam processados de forma confiável, com suporte a heartbeat, visibilidade de mensagens e recuperação em caso de falhas.
 import { ApiError } from "../../common/errors/api-error.js";
 import type { DatabaseConnection, DatabaseQueryExecutor } from "../../database/types.js";
 
@@ -67,6 +68,7 @@ export class BracketPreviewService {
     }
 
     const job = await this.withIdentity(requestedBy, async (executor) => {
+      // PRINCIPAL REGRA: Onde o chaveamento é salvo como um job de prévia no banco de dados, chamando a função SQL que cria o job e retorna os detalhes do job criado. O payload é armazenado como JSONB no banco de dados.
       const result = await executor.query(
         `SELECT public.start_championship_bracket_preview_job(
            $1::uuid,
@@ -254,6 +256,7 @@ export class BracketPreviewService {
   }
 
   async process(jobId: string): Promise<{ continue: boolean; delaySeconds: number }> {
+    // PRINCIPAL REGRA: Onde o backend processa um job de prévia de chaveamento, chamando a função SQL que executa a lógica de processamento. O resultado indica se o processamento deve continuar e, se sim, qual é o atraso recomendado antes da próxima tentativa. Se houver falha ao publicar na fila SQS, o status do job é atualizado para "FAILED" com uma mensagem de erro apropriada.
     const result = await this.database.query(
       "SELECT championship_bracket_preview_private.process_job($1::uuid) AS result",
       [jobId],
