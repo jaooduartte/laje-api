@@ -31,6 +31,7 @@ export function createAuthRouter(authService: AuthService): Router {
     ),
     controller.setupPassword,
   );
+  // Uso do Rate Limit para limitar o número de tentativas de login e proteger contra ataques de força bruta. O limite é definido para 8 requisições por minuto para a rota de criação de sessão e 20 requisições por minuto para a rota de atualização de sessão.
   router.post(
     "/sessions",
     rateLimit(

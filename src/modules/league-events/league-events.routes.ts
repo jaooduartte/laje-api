@@ -318,6 +318,7 @@ export function createLeagueEventsRouter(authService: AuthService): Router {
     }
   });
 
+  // PRINCIPAL REGRA: Onde o backend recebe uma solicitação de reserva de evento, valida os dados fornecidos, verifica se a atlética responsável existe e está ativa, e então cria uma nova solicitação de reserva no banco de dados. Após a criação, um email de notificação é enviado ao solicitante informando que a solicitação está pendente de análise.
   router.post("/reservation-requests", async (request, response, next) => {
     try {
       const input = parseReservationCreate(request.body);
@@ -332,6 +333,7 @@ export function createLeagueEventsRouter(authService: AuthService): Router {
           "Atlética responsável não encontrada ou inativa.",
         );
       }
+      // PRINCIPAL REGRA: Onde o backend insere a nova solicitação de reserva no banco de dados, garantindo que todos os campos obrigatórios estejam preenchidos e que o status inicial seja definido como "PENDING". A solicitação é então retornada ao cliente com um status HTTP 201 (Created).
       const result = await database.query(
         `INSERT INTO public.league_event_reservation_requests
           (team_id, event_name, event_type, event_date, requester_name, requester_email, status)
@@ -363,6 +365,7 @@ export function createLeagueEventsRouter(authService: AuthService): Router {
     }
   });
 
+  // PRINCIPAL REGRA: Onde o backend recebe uma decisão de análise de solicitação de reserva (aprovação ou rejeição), valida os dados fornecidos, bloqueia a solicitação para evitar alterações concorrentes, atualiza o status da solicitação no banco de dados e, se aprovada, cria um novo evento no calendário. Após a atualização, um email de notificação é enviado ao solicitante informando sobre a decisão tomada.
   router.post(
     "/reservation-requests/:requestId/review",
     ...requireEventsEdit,

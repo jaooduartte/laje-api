@@ -67,7 +67,7 @@ export class AuthRepository implements AuthRepositoryPort {
   constructor(private readonly database: DatabaseConnection) {}
 
   async findAccountByIdentifier(identifier: string): Promise<AuthAccountRecord | null> {
-    // Consulta ao banco de dados para encontrar uma conta administrativa com base no identificador fornecido (login ou email). Proteção contra SQL Injection é garantida pelo uso de parâmetros na consulta.
+    // Consulta ao banco de dados para encontrar uma conta administrativa, identifica se o usuário ta logado. Proteção contra SQL Injection é garantida pelo uso de parâmetros na consulta.
     const result = await this.database.query<AccountRow>(
       `SELECT
          aup.user_id::text AS user_id,
