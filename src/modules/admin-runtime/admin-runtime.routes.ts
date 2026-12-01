@@ -480,57 +480,64 @@ export function createAdminRuntimeRouter(authService: AuthService): Router {
             [input.targetUserIds, principal.userId],
           );
 
-          for (const user of usersResult.rows) {
-            await transaction.query(
-              `UPDATE public.admin_user_profiles
+          const userUpdates = await Promise.allSettled(
+            usersResult.rows.map(async (user) => {
+              await transaction.query(
+                `UPDATE public.admin_user_profiles
              SET password_status = 'PENDING'::public.admin_user_password_status, updated_at = now()
              WHERE user_id = $1::uuid`,
-              [user.userId],
-            );
-            await transaction.query(
-              `UPDATE public.admin_auth_accounts
+                [user.userId],
+              );
+              await transaction.query(
+                `UPDATE public.admin_auth_accounts
              SET password_hash = NULL, password_changed_at = NULL, updated_at = now()
              WHERE user_id = $1::uuid`,
-              [user.userId],
-            );
-            await transaction.query(
-              `UPDATE public.admin_auth_sessions
+                [user.userId],
+              );
+              await transaction.query(
+                `UPDATE public.admin_auth_sessions
              SET revoked_at = now()
              WHERE user_id = $1::uuid AND revoked_at IS NULL`,
-              [user.userId],
-            );
-            await transaction.query(
-              `INSERT INTO public.admin_action_logs (
+                [user.userId],
+              );
+              await transaction.query(
+                `INSERT INTO public.admin_action_logs (
                actor_user_id, actor_email, actor_role, action_type,
                resource_table, record_id, description, old_data, new_data, metadata, actor_name
              ) VALUES (
                $1::uuid, $2, $3::public.app_role, 'PASSWORD_CHANGED'::public.admin_action_type,
                'auth.users', $4, $5, $6::jsonb, $7::jsonb, $8::jsonb, $9
              )`,
-              [
-                principal.userId,
-                principal.user.email,
-                principal.user.role,
-                user.userId,
-                `Resetou a senha do usuário administrativo: ${user.name}`,
-                {
-                  name: user.name,
-                  login_identifier: user.loginIdentifier,
-                  email: user.email,
-                  password_status: user.passwordStatus,
-                },
-                { password_status: "PENDING" },
-                {
-                  source: "laje-api",
-                  target_user_id: user.userId,
-                  target_user_name: user.name,
-                  target_user_email: user.email,
-                  target_user_login_identifier: user.loginIdentifier,
-                  password_status: "PENDING",
-                },
-                principal.user.name,
-              ],
-            );
+                [
+                  principal.userId,
+                  principal.user.email,
+                  principal.user.role,
+                  user.userId,
+                  `Resetou a senha do usuário administrativo: ${user.name}`,
+                  {
+                    name: user.name,
+                    login_identifier: user.loginIdentifier,
+                    email: user.email,
+                    password_status: user.passwordStatus,
+                  },
+                  { password_status: "PENDING" },
+                  {
+                    source: "laje-api",
+                    target_user_id: user.userId,
+                    target_user_name: user.name,
+                    target_user_email: user.email,
+                    target_user_login_identifier: user.loginIdentifier,
+                    password_status: "PENDING",
+                  },
+                  principal.user.name,
+                ],
+              );
+            }),
+          );
+          const userUpdateFailure = userUpdates.find((result) => result.status === "rejected");
+
+          if (userUpdateFailure?.status === "rejected") {
+            throw userUpdateFailure.reason;
           }
 
           return usersResult.rows.length;
@@ -579,47 +586,54 @@ export function createAdminRuntimeRouter(authService: AuthService): Router {
           [input.targetUserIds, principal.userId],
         );
 
-        for (const user of usersResult.rows) {
-          await transaction.query(
-            `INSERT INTO public.admin_action_logs (
+        const userDeletions = await Promise.allSettled(
+          usersResult.rows.map(async (user) => {
+            await transaction.query(
+              `INSERT INTO public.admin_action_logs (
                actor_user_id, actor_email, actor_role, action_type,
                resource_table, record_id, description, old_data, new_data, metadata, actor_name
              ) VALUES (
                $1::uuid, $2, $3::public.app_role, 'DELETE'::public.admin_action_type,
                'auth.users', $4, $5, $6::jsonb, NULL, $7::jsonb, $8
              )`,
-            [
-              principal.userId,
-              principal.user.email,
-              principal.user.role,
-              user.userId,
-              `Removeu usuário administrativo: ${user.name}`,
-              {
-                name: user.name,
-                login_identifier: user.loginIdentifier,
-                email: user.email,
-                profile_name: user.profileName,
-                password_status: user.passwordStatus,
-              },
-              {
-                source: "laje-api",
-                target_user_id: user.userId,
-                target_user_name: user.name,
-                target_user_email: user.email,
-                target_user_login_identifier: user.loginIdentifier,
-                profile_name: user.profileName,
-              },
-              principal.user.name,
-            ],
-          );
+              [
+                principal.userId,
+                principal.user.email,
+                principal.user.role,
+                user.userId,
+                `Removeu usuário administrativo: ${user.name}`,
+                {
+                  name: user.name,
+                  login_identifier: user.loginIdentifier,
+                  email: user.email,
+                  profile_name: user.profileName,
+                  password_status: user.passwordStatus,
+                },
+                {
+                  source: "laje-api",
+                  target_user_id: user.userId,
+                  target_user_name: user.name,
+                  target_user_email: user.email,
+                  target_user_login_identifier: user.loginIdentifier,
+                  profile_name: user.profileName,
+                },
+                principal.user.name,
+              ],
+            );
 
-          await transaction.query("DELETE FROM public.user_roles WHERE user_id = $1::uuid", [
-            user.userId,
-          ]);
-          await transaction.query(
-            "DELETE FROM public.admin_user_profiles WHERE user_id = $1::uuid",
-            [user.userId],
-          );
+            await transaction.query("DELETE FROM public.user_roles WHERE user_id = $1::uuid", [
+              user.userId,
+            ]);
+            await transaction.query(
+              "DELETE FROM public.admin_user_profiles WHERE user_id = $1::uuid",
+              [user.userId],
+            );
+          }),
+        );
+        const userDeletionFailure = userDeletions.find((result) => result.status === "rejected");
+
+        if (userDeletionFailure?.status === "rejected") {
+          throw userDeletionFailure.reason;
         }
 
         return usersResult.rows.length;

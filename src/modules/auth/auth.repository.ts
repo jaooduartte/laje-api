@@ -52,6 +52,17 @@ interface CurrentAccountRow extends Record<string, unknown> {
   theme_mode_preference: string;
 }
 
+interface AuditWriteInput {
+  executor: DatabaseQueryExecutor;
+  userId: string;
+  actionType: "LOGIN" | "PASSWORD_CHANGED" | "UPDATE";
+  resourceTable: string;
+  recordId: string;
+  description: string;
+  oldData?: Record<string, unknown> | null;
+  newData?: Record<string, unknown> | null;
+}
+
 function mapAccount(row: AccountRow): AuthAccountRecord {
   return {
     userId: row.user_id,
@@ -223,24 +234,24 @@ export class AuthRepository implements AuthRepositoryPort {
            WHERE user_id = $1::uuid`,
           [userId, nextName, nextLoginIdentifier, nextThemeModePreference],
         );
-        await this.writeAudit(
+        await this.writeAudit({
           executor,
           userId,
-          "UPDATE",
-          "admin_user_profiles",
-          userId,
-          "Dados da própria conta administrativa atualizados.",
-          {
+          actionType: "UPDATE",
+          resourceTable: "admin_user_profiles",
+          recordId: userId,
+          description: "Dados da própria conta administrativa atualizados.",
+          oldData: {
             name: current.name,
             loginIdentifier: current.login_identifier,
             themeModePreference: current.theme_mode_preference,
           },
-          {
+          newData: {
             name: nextName,
             loginIdentifier: nextLoginIdentifier,
             themeModePreference: nextThemeModePreference,
           },
-        );
+        });
       }
 
       if (passwordHash) {
@@ -263,14 +274,14 @@ export class AuthRepository implements AuthRepositoryPort {
            WHERE user_id = $1::uuid AND id <> $2::uuid AND revoked_at IS NULL`,
           [userId, currentSessionId],
         );
-        await this.writeAudit(
+        await this.writeAudit({
           executor,
           userId,
-          "PASSWORD_CHANGED",
-          "admin_auth_accounts",
-          userId,
-          "Senha administrativa alterada na própria conta.",
-        );
+          actionType: "PASSWORD_CHANGED",
+          resourceTable: "admin_auth_accounts",
+          recordId: userId,
+          description: "Senha administrativa alterada na própria conta.",
+        });
       }
     });
   }
@@ -292,14 +303,14 @@ export class AuthRepository implements AuthRepositoryPort {
          WHERE user_id = $1::uuid`,
         [userId],
       );
-      await this.writeAudit(
+      await this.writeAudit({
         executor,
         userId,
-        "PASSWORD_CHANGED",
-        "admin_auth_accounts",
-        userId,
-        "Senha administrativa definida na arquitetura dedicada.",
-      );
+        actionType: "PASSWORD_CHANGED",
+        resourceTable: "admin_auth_accounts",
+        recordId: userId,
+        description: "Senha administrativa definida na arquitetura dedicada.",
+      });
     });
   }
 
@@ -321,14 +332,14 @@ export class AuthRepository implements AuthRepositoryPort {
          WHERE user_id = $1::uuid AND id <> $2::uuid AND revoked_at IS NULL`,
         [userId, currentSessionId],
       );
-      await this.writeAudit(
+      await this.writeAudit({
         executor,
         userId,
-        "PASSWORD_CHANGED",
-        "admin_auth_accounts",
-        userId,
-        "Senha administrativa alterada na arquitetura dedicada.",
-      );
+        actionType: "PASSWORD_CHANGED",
+        resourceTable: "admin_auth_accounts",
+        recordId: userId,
+        description: "Senha administrativa alterada na arquitetura dedicada.",
+      });
     });
   }
 
@@ -346,14 +357,14 @@ export class AuthRepository implements AuthRepositoryPort {
       );
       const row = result.rows[0];
       if (!row) throw new Error("Failed to persist administrative session.");
-      await this.writeAudit(
+      await this.writeAudit({
         executor,
         userId,
-        "LOGIN",
-        "admin_auth_sessions",
-        row.id,
-        "Login administrativo realizado pela laje-api.",
-      );
+        actionType: "LOGIN",
+        resourceTable: "admin_auth_sessions",
+        recordId: row.id,
+        description: "Login administrativo realizado pela laje-api.",
+      });
       return mapSession(row);
     });
   }
@@ -408,16 +419,16 @@ export class AuthRepository implements AuthRepositoryPort {
     );
   }
 
-  private async writeAudit(
-    executor: DatabaseQueryExecutor,
-    userId: string,
-    actionType: "LOGIN" | "PASSWORD_CHANGED" | "UPDATE",
-    resourceTable: string,
-    recordId: string,
-    description: string,
-    oldData: Record<string, unknown> | null = null,
-    newData: Record<string, unknown> | null = null,
-  ): Promise<void> {
+  private async writeAudit({
+    executor,
+    userId,
+    actionType,
+    resourceTable,
+    recordId,
+    description,
+    oldData = null,
+    newData = null,
+  }: AuditWriteInput): Promise<void> {
     await executor.query(
       `INSERT INTO public.admin_action_logs (
          actor_user_id, actor_email, actor_name, actor_role, action_type,

@@ -5,6 +5,41 @@ const error = (description: string) => ({
   },
 });
 
+const adminUserRequestBody = (schemaName: string) => ({
+  required: true,
+  content: {
+    "application/json": {
+      schema: { $ref: `#/components/schemas/${schemaName}` },
+    },
+  },
+});
+
+const adminUserDataResponse = (description: string, schemaName: string) => ({
+  description,
+  content: {
+    "application/json": {
+      schema: {
+        type: "object",
+        required: ["data"],
+        additionalProperties: false,
+        properties: { data: { $ref: `#/components/schemas/${schemaName}` } },
+      },
+    },
+  },
+});
+
+const adminUserIdsRequestSchema = {
+  type: "object",
+  required: ["targetUserIds"],
+  additionalProperties: false,
+  properties: {
+    targetUserIds: {
+      type: "array",
+      items: { type: "string", format: "uuid" },
+    },
+  },
+} as const;
+
 export const adminUsersTags = [
   {
     name: "Administration",
@@ -22,28 +57,12 @@ export const adminUsersPaths = {
       operationId: "deleteAdminUsers",
       "x-implementation-status": "implemented",
       security: [{ bearerAuth: [] }],
-      requestBody: {
-        required: true,
-        content: {
-          "application/json": {
-            schema: { $ref: "#/components/schemas/AdminUserDeletionRequest" },
-          },
-        },
-      },
+      requestBody: adminUserRequestBody("AdminUserDeletionRequest"),
       responses: {
-        "200": {
-          description: "Usuários administrativos excluídos.",
-          content: {
-            "application/json": {
-              schema: {
-                type: "object",
-                required: ["data"],
-                additionalProperties: false,
-                properties: { data: { $ref: "#/components/schemas/AdminUserDeletionResult" } },
-              },
-            },
-          },
-        },
+        "200": adminUserDataResponse(
+          "Usuários administrativos excluídos.",
+          "AdminUserDeletionResult",
+        ),
         "401": error("Autenticação obrigatória."),
         "403": error("Permissão de edição de usuários insuficiente."),
         "422": error("Payload inválido."),
@@ -57,28 +76,9 @@ export const adminUsersPaths = {
       operationId: "createAdminUser",
       "x-implementation-status": "implemented",
       security: [{ bearerAuth: [] }],
-      requestBody: {
-        required: true,
-        content: {
-          "application/json": {
-            schema: { $ref: "#/components/schemas/AdminUserCreateRequest" },
-          },
-        },
-      },
+      requestBody: adminUserRequestBody("AdminUserCreateRequest"),
       responses: {
-        "201": {
-          description: "Usuário administrativo criado.",
-          content: {
-            "application/json": {
-              schema: {
-                type: "object",
-                required: ["data"],
-                additionalProperties: false,
-                properties: { data: { $ref: "#/components/schemas/AdminUserCreateResult" } },
-              },
-            },
-          },
-        },
+        "201": adminUserDataResponse("Usuário administrativo criado.", "AdminUserCreateResult"),
         "401": error("Autenticação obrigatória."),
         "403": error("Permissão de edição de usuários insuficiente."),
         "404": error("Perfil administrativo não encontrado."),
@@ -104,28 +104,9 @@ export const adminUsersPaths = {
           schema: { type: "string", format: "uuid" },
         },
       ],
-      requestBody: {
-        required: true,
-        content: {
-          "application/json": {
-            schema: { $ref: "#/components/schemas/AdminUserUpdateRequest" },
-          },
-        },
-      },
+      requestBody: adminUserRequestBody("AdminUserUpdateRequest"),
       responses: {
-        "200": {
-          description: "Dados atualizados.",
-          content: {
-            "application/json": {
-              schema: {
-                type: "object",
-                required: ["data"],
-                additionalProperties: false,
-                properties: { data: { $ref: "#/components/schemas/AdminUserUpdateResult" } },
-              },
-            },
-          },
-        },
+        "200": adminUserDataResponse("Dados atualizados.", "AdminUserUpdateResult"),
         "401": error("Autenticação obrigatória."),
         "403": error("Permissão de edição de usuários insuficiente."),
         "404": error("Usuário ou perfil administrativo não encontrado."),
@@ -142,30 +123,12 @@ export const adminUsersPaths = {
       operationId: "resetAdminUsersPasswordSetup",
       "x-implementation-status": "implemented",
       security: [{ bearerAuth: [] }],
-      requestBody: {
-        required: true,
-        content: {
-          "application/json": {
-            schema: { $ref: "#/components/schemas/AdminUsersPasswordSetupResetRequest" },
-          },
-        },
-      },
+      requestBody: adminUserRequestBody("AdminUsersPasswordSetupResetRequest"),
       responses: {
-        "200": {
-          description: "Contas marcadas para definir nova senha no próximo acesso.",
-          content: {
-            "application/json": {
-              schema: {
-                type: "object",
-                required: ["data"],
-                additionalProperties: false,
-                properties: {
-                  data: { $ref: "#/components/schemas/AdminUsersPasswordSetupResetResult" },
-                },
-              },
-            },
-          },
-        },
+        "200": adminUserDataResponse(
+          "Contas marcadas para definir nova senha no próximo acesso.",
+          "AdminUsersPasswordSetupResetResult",
+        ),
         "401": error("Autenticação obrigatória."),
         "403": error("Permissão de edição de usuários insuficiente."),
         "422": error("Payload inválido."),
@@ -192,15 +155,7 @@ export const adminUsersSchemas = {
     properties: { userId: { type: "string", format: "uuid" } },
   },
   AdminUserDeletionRequest: {
-    type: "object",
-    required: ["targetUserIds"],
-    additionalProperties: false,
-    properties: {
-      targetUserIds: {
-        type: "array",
-        items: { type: "string", format: "uuid" },
-      },
-    },
+    ...adminUserIdsRequestSchema,
   },
   AdminUserDeletionResult: {
     type: "object",
@@ -225,15 +180,7 @@ export const adminUsersSchemas = {
     properties: { updated: { type: "boolean" } },
   },
   AdminUsersPasswordSetupResetRequest: {
-    type: "object",
-    required: ["targetUserIds"],
-    additionalProperties: false,
-    properties: {
-      targetUserIds: {
-        type: "array",
-        items: { type: "string", format: "uuid" },
-      },
-    },
+    ...adminUserIdsRequestSchema,
   },
   AdminUsersPasswordSetupResetResult: {
     type: "object",
