@@ -36,6 +36,8 @@ test("LAJE-38 auth repository maps identity, permissions, sessions and audit wri
               name: "Operador",
               login_identifier: "operator",
               email: account.email,
+              password_status: "ACTIVE",
+              theme_mode_preference: "auto",
               profile_id: PROFILE,
               profile_name: "Mesa",
               role: "mesa",
@@ -79,6 +81,9 @@ test("LAJE-38 auth repository maps identity, permissions, sessions and audit wri
 
   const context = await repo.getAdminContext(USER);
   assert.equal(context?.name, "Operador");
+  assert.equal(context?.loginIdentifier, "operator");
+  assert.equal(context?.passwordStatus, "ACTIVE");
+  assert.equal(context?.themeModePreference, "auto");
   assert.equal(context?.role, "mesa");
   assert.equal(context?.canAccessAdminPanel, true);
   assert.deepEqual(context?.permissions, [
@@ -108,4 +113,42 @@ test("LAJE-38 auth repository maps identity, permissions, sessions and audit wri
   await repo.revokeSession(SESSION, USER);
   assert.ok(executed.some(({ sql }) => sql.includes("INSERT INTO public.admin_action_logs")));
   assert.ok(executed.some(({ sql }) => sql.includes("SET revoked_at = COALESCE")));
+});
+
+test("current account updates persist profile preferences, hash and audit details", async () => {
+  const executed: { sql: string; args?: readonly unknown[] }[] = [];
+  const query = async (sql: string, args?: readonly unknown[]) => {
+    executed.push({ sql, ...(args === undefined ? {} : { args }) });
+    if (sql.includes("SELECT name, login_identifier, theme_mode_preference")) {
+      return {
+        rows: [{ name: "Operador", login_identifier: "operator", theme_mode_preference: "auto" }],
+        count: 1,
+      };
+    }
+    if (sql.includes("SELECT 1") && sql.includes("admin_user_profiles")) {
+      return { rows: [], count: 0 };
+    }
+    return { rows: [], count: 1 };
+  };
+  const db = {
+    query,
+    transaction: async <T>(work: (tx: { query: typeof query }) => Promise<T>) => work({ query }),
+  } as unknown as DatabaseConnection;
+  const repo = new AuthRepository(db);
+
+  await repo.updateCurrentAccount(
+    USER,
+    { name: "Operador Atualizado", loginIdentifier: "operator.new", themeModePreference: "dark" },
+    "hashed-password",
+    SESSION,
+  );
+
+  assert.ok(
+    executed.some(({ sql }) =>
+      sql.includes("theme_mode_preference = $4::public.theme_mode_preference"),
+    ),
+  );
+  assert.ok(executed.some(({ sql }) => sql.includes("UPDATE public.admin_auth_accounts")));
+  assert.ok(executed.some(({ sql }) => sql.includes("INSERT INTO public.admin_action_logs")));
+  assert.ok(executed.some(({ sql }) => sql.includes("old_data, new_data, metadata")));
 });

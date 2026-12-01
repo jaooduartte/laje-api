@@ -34,8 +34,45 @@ const writeRequest = {
     },
   },
 };
+const teamWriteRequest = {
+  required: true,
+  content: {
+    "application/json": {
+      schema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["name", "city", "division"],
+        properties: {
+          name: { type: "string", minLength: 1, maxLength: 255 },
+          city: { type: "string", minLength: 1, maxLength: 255 },
+          division: {
+            anyOf: [
+              { type: "string", enum: ["DIVISAO_PRINCIPAL", "DIVISAO_ACESSO"] },
+              { type: "null" },
+            ],
+          },
+        },
+      },
+    },
+  },
+};
+const writeResponses = (
+  successStatus: "200" | "201",
+  options: { description?: string; notFound?: boolean; conflict?: boolean } = {},
+) => ({
+  [successStatus]: jsonData({ type: "object", additionalProperties: true }, options.description),
+  "401": apiError,
+  "403": apiError,
+  ...(options.notFound ? { "404": apiError } : {}),
+  ...(options.conflict ? { "409": apiError } : {}),
+  "422": apiError,
+});
 
 export const publicContentTags = [
+  {
+    name: "Teams",
+    description: "Cadastro administrativo de atléticas e times.",
+  },
   {
     name: "League Events",
     description: "Calendário público da liga, reservas e administração de eventos.",
@@ -47,6 +84,75 @@ export const publicContentTags = [
 ];
 
 export const publicContentPaths = {
+  "/api/v1/teams": {
+    post: {
+      tags: ["Teams"],
+      summary: "Cria uma atlética ou time",
+      operationId: "createTeam",
+      "x-implementation-status": implemented,
+      security: bearer,
+      requestBody: teamWriteRequest,
+      responses: {
+        ...writeResponses("201", { description: "Atlética criada." }),
+      },
+    },
+  },
+  "/api/v1/teams/{teamId}": {
+    put: {
+      tags: ["Teams"],
+      summary: "Atualiza uma atlética ou time",
+      operationId: "updateTeam",
+      "x-implementation-status": implemented,
+      security: bearer,
+      parameters: [
+        {
+          name: "teamId",
+          in: "path",
+          required: true,
+          schema: { type: "string", format: "uuid" },
+        },
+      ],
+      requestBody: teamWriteRequest,
+      responses: {
+        ...writeResponses("200", { description: "Atlética atualizada.", notFound: true }),
+      },
+    },
+  },
+  "/api/v1/teams/{teamId}/active": {
+    patch: {
+      tags: ["Teams"],
+      summary: "Ativa ou inativa uma atlética ou time",
+      operationId: "updateTeamActiveStatus",
+      "x-implementation-status": implemented,
+      security: bearer,
+      parameters: [
+        {
+          name: "teamId",
+          in: "path",
+          required: true,
+          schema: { type: "string", format: "uuid" },
+        },
+      ],
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              additionalProperties: false,
+              required: ["isActive"],
+              properties: {
+                isActive: { type: "boolean" },
+              },
+            },
+          },
+        },
+      },
+      responses: {
+        ...writeResponses("200", { description: "Status atualizado.", notFound: true }),
+      },
+    },
+  },
   "/api/v1/league-events": {
     get: {
       tags: ["League Events"],
@@ -68,12 +174,7 @@ export const publicContentPaths = {
       "x-implementation-status": implemented,
       security: bearer,
       requestBody: writeRequest,
-      responses: {
-        "201": jsonData({ type: "object", additionalProperties: true }),
-        "401": apiError,
-        "403": apiError,
-        "422": apiError,
-      },
+      responses: { ...writeResponses("201") },
     },
   },
   "/api/v1/league-events/years": {
@@ -96,13 +197,7 @@ export const publicContentPaths = {
       security: bearer,
       parameters: [uuidPath("eventId")],
       requestBody: writeRequest,
-      responses: {
-        "200": jsonData({ type: "object", additionalProperties: true }),
-        "401": apiError,
-        "403": apiError,
-        "404": apiError,
-        "422": apiError,
-      },
+      responses: { ...writeResponses("200", { notFound: true }) },
     },
     delete: {
       tags: ["League Events"],
@@ -191,14 +286,7 @@ export const publicContentPaths = {
       security: bearer,
       parameters: [uuidPath("requestId")],
       requestBody: writeRequest,
-      responses: {
-        "200": jsonData({ type: "object", additionalProperties: true }),
-        "401": apiError,
-        "403": apiError,
-        "404": apiError,
-        "409": apiError,
-        "422": apiError,
-      },
+      responses: { ...writeResponses("200", { notFound: true, conflict: true }) },
     },
   },
   "/api/v1/public/settings": {
@@ -220,12 +308,7 @@ export const publicContentPaths = {
       "x-implementation-status": implemented,
       security: bearer,
       requestBody: writeRequest,
-      responses: {
-        "200": jsonData({ type: "object", additionalProperties: true }),
-        "401": apiError,
-        "403": apiError,
-        "422": apiError,
-      },
+      responses: { ...writeResponses("200") },
     },
   },
   "/api/v1/public/links": {
@@ -261,12 +344,7 @@ export const publicContentPaths = {
       "x-implementation-status": implemented,
       security: bearer,
       requestBody: writeRequest,
-      responses: {
-        "201": jsonData({ type: "object", additionalProperties: true }),
-        "401": apiError,
-        "403": apiError,
-        "422": apiError,
-      },
+      responses: { ...writeResponses("201") },
     },
   },
   "/api/v1/public/link-sections/{sectionId}": {
@@ -278,13 +356,7 @@ export const publicContentPaths = {
       security: bearer,
       parameters: [uuidPath("sectionId")],
       requestBody: writeRequest,
-      responses: {
-        "200": jsonData({ type: "object", additionalProperties: true }),
-        "401": apiError,
-        "403": apiError,
-        "404": apiError,
-        "422": apiError,
-      },
+      responses: { ...writeResponses("200", { notFound: true }) },
     },
     delete: {
       tags: ["Public Content"],
@@ -310,12 +382,7 @@ export const publicContentPaths = {
       "x-implementation-status": implemented,
       security: bearer,
       requestBody: writeRequest,
-      responses: {
-        "201": jsonData({ type: "object", additionalProperties: true }),
-        "401": apiError,
-        "403": apiError,
-        "422": apiError,
-      },
+      responses: { ...writeResponses("201") },
     },
   },
   "/api/v1/public/link-items/{itemId}": {
@@ -327,13 +394,7 @@ export const publicContentPaths = {
       security: bearer,
       parameters: [uuidPath("itemId")],
       requestBody: writeRequest,
-      responses: {
-        "200": jsonData({ type: "object", additionalProperties: true }),
-        "401": apiError,
-        "403": apiError,
-        "404": apiError,
-        "422": apiError,
-      },
+      responses: { ...writeResponses("200", { notFound: true }) },
     },
     delete: {
       tags: ["Public Content"],

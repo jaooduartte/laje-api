@@ -1,4 +1,5 @@
 import { authPaths, authSchemas } from "./auth.openapi.js";
+import { adminUsersPaths, adminUsersSchemas, adminUsersTags } from "./admin-users.openapi.js";
 import {
   priorityFlowPaths,
   priorityFlowSchemas,
@@ -11,6 +12,7 @@ import {
   sportsCoreContractSchemas,
 } from "./sports-core-contracts.openapi.js";
 import { sportsCorePaths, sportsCoreSchemas, sportsCoreTags } from "./sports-core.openapi.js";
+import { sportsAdminPaths, sportsAdminSchemas, sportsAdminTags } from "./sports-admin.openapi.js";
 
 export const openApiDocument = {
   openapi: "3.1.0",
@@ -38,6 +40,8 @@ export const openApiDocument = {
     ...priorityFlowTags,
     ...sportsCoreTags,
     ...publicContentTags,
+    ...adminUsersTags,
+    ...sportsAdminTags,
   ],
   paths: {
     "/api/v1": {
@@ -116,6 +120,8 @@ export const openApiDocument = {
     ...sportsCorePaths,
     ...sportsCoreContractPaths,
     ...publicContentPaths,
+    ...adminUsersPaths,
+    ...sportsAdminPaths,
   },
   components: {
     securitySchemes: {
@@ -255,8 +261,10 @@ export const openApiDocument = {
       },
       ...priorityFlowSchemas,
       ...authSchemas,
+      ...adminUsersSchemas,
       ...sportsCoreSchemas,
       ...sportsCoreContractSchemas,
+      ...sportsAdminSchemas,
     },
   },
 } as const;

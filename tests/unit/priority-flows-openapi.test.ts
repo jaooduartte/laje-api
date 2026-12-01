@@ -26,7 +26,15 @@ const implementedAuthenticationOperations = [
   ["/api/v1/auth/sessions/refresh", "post"],
   ["/api/v1/auth/sessions/current", "delete"],
   ["/api/v1/auth/me", "get"],
+  ["/api/v1/auth/me", "patch"],
   ["/api/v1/auth/password", "patch"],
+] as const;
+
+const implementedAdminUserOperations = [
+  ["/api/v1/admin-runtime/users", "delete"],
+  ["/api/v1/admin-runtime/users", "post"],
+  ["/api/v1/admin-runtime/users/{userId}", "patch"],
+  ["/api/v1/admin-runtime/users/password-setup/reset", "post"],
 ] as const;
 
 function operationStatus(path: string, method: string): string | undefined {
@@ -49,6 +57,36 @@ test("LAJE-85 authentication operations remain implemented rather than planned",
   for (const [path, method] of implementedAuthenticationOperations) {
     assert.notEqual(operationStatus(path, method), "planned");
   }
+});
+
+test("administrative user operations are implemented behind the dedicated API", () => {
+  for (const [path, method] of implementedAdminUserOperations) {
+    assert.equal(operationStatus(path, method), "implemented");
+  }
+
+  assert.deepEqual(openApiDocument.paths["/api/v1/admin-runtime/users"].post.security, [
+    { bearerAuth: [] },
+  ]);
+  assert.deepEqual(openApiDocument.components.schemas.AdminUserCreateRequest.required, [
+    "name",
+    "loginIdentifier",
+    "profileId",
+  ]);
+  assert.deepEqual(openApiDocument.components.schemas.AdminUserDeletionRequest.required, [
+    "targetUserIds",
+  ]);
+  assert.deepEqual(openApiDocument.paths["/api/v1/admin-runtime/users"].delete.security, [
+    { bearerAuth: [] },
+  ]);
+  assert.deepEqual(openApiDocument.components.schemas.AdminUserUpdateRequest.minProperties, 1);
+  assert.deepEqual(
+    Object.keys(openApiDocument.components.schemas.AdminUserUpdateRequest.properties),
+    ["name", "profileId", "newPassword"],
+  );
+  assert.deepEqual(
+    openApiDocument.components.schemas.AdminUsersPasswordSetupResetRequest.required,
+    ["targetUserIds"],
+  );
 });
 
 test("administrative commands require bearer authentication while public reads do not", () => {
@@ -81,6 +119,8 @@ test("priority DTOs and domain enums are versioned in the OpenAPI document", () 
   const schemas = openApiDocument.components.schemas;
 
   assert.ok(schemas.AuthSession);
+  assert.ok(schemas.AuthUser);
+  assert.ok(schemas.CurrentAccountUpdateRequest);
   assert.ok(schemas.AdminContext);
   assert.ok(schemas.MatchDto);
   assert.ok(schemas.ScoreboardUpdateRequest);

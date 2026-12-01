@@ -71,6 +71,18 @@ export function createAuthRouter(authService: AuthService): Router {
     controller.getMe,
   );
   router.patch(
+    "/me",
+    rateLimit(
+      createPostgresRateLimitOptions({
+        scope: "account-update",
+        maxRequests: 10,
+        windowSeconds: 60,
+      }),
+    ),
+    requireAuthentication,
+    controller.updateCurrentAccount,
+  );
+  router.patch(
     "/password",
     rateLimit(
       createPostgresRateLimitOptions({

@@ -79,6 +79,46 @@ test("OpenAPI document includes current healthchecks and the future bearer schem
   assert.equal(openApiDocument.components.securitySchemes.bearerAuth.scheme, "bearer");
 });
 
+test("OpenAPI documents authenticated team creation with its active implementation status", () => {
+  const createTeam = openApiDocument.paths["/api/v1/teams"].post;
+
+  assert.equal(createTeam.operationId, "createTeam");
+  assert.equal(createTeam["x-implementation-status"], "implemented");
+  assert.deepEqual(createTeam.security, [{ bearerAuth: [] }]);
+});
+
+test("OpenAPI documents authenticated team updates with their active implementation status", () => {
+  const updateTeam = openApiDocument.paths["/api/v1/teams/{teamId}"].put;
+
+  assert.equal(updateTeam.operationId, "updateTeam");
+  assert.equal(updateTeam["x-implementation-status"], "implemented");
+  assert.deepEqual(updateTeam.security, [{ bearerAuth: [] }]);
+});
+
+test("OpenAPI documents authenticated team activation updates", () => {
+  const updateTeamActiveStatus = openApiDocument.paths["/api/v1/teams/{teamId}/active"].patch;
+
+  assert.equal(updateTeamActiveStatus.operationId, "updateTeamActiveStatus");
+  assert.equal(updateTeamActiveStatus["x-implementation-status"], "implemented");
+  assert.deepEqual(updateTeamActiveStatus.security, [{ bearerAuth: [] }]);
+});
+
+test("OpenAPI documents the active sports configuration endpoints", () => {
+  const duration = openApiDocument.paths["/api/v1/sports/{sportId}/default-match-duration"].patch;
+  const estimatedStartTime =
+    openApiDocument.paths["/api/v1/championship-sports/{championshipSportId}/estimated-start-time"]
+      .patch;
+  const walkover =
+    openApiDocument.paths[
+      "/api/v1/championship-sports/{championshipSportId}/walkover-configuration"
+    ].patch;
+
+  for (const operation of [duration, estimatedStartTime, walkover]) {
+    assert.equal(operation["x-implementation-status"], "implemented");
+    assert.deepEqual(operation.security, [{ bearerAuth: [] }]);
+  }
+});
+
 test("GET /api-docs/openapi.json serves the local OpenAPI document", async () => {
   const response = await get(createTestApp(), "/api-docs/openapi.json");
 

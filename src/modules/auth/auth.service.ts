@@ -16,6 +16,7 @@ import type {
   AuthRepositoryPort,
   AuthSessionResult,
   AuthUser,
+  CurrentAccountUpdate,
   LoginState,
 } from "./auth.types.js";
 
@@ -95,6 +96,49 @@ export class AuthService {
       await hashPassword(newPassword),
       principal.sessionId,
     );
+  }
+
+  async updateCurrentAccount(
+    principal: AuthPrincipal,
+    updates: CurrentAccountUpdate & { newPassword?: string },
+  ): Promise<AuthUser> {
+    this.ensureEnabled();
+    const canEditAccount = principal.user.permissions.some(
+      (permission) =>
+        (permission.scope === "account" || permission.scope === "users") &&
+        permission.level === "EDIT",
+    );
+    if (!canEditAccount) {
+      throw new ApiError(403, "PERMISSION_DENIED", "Administrative permission is insufficient.");
+    }
+
+    if (updates.name !== undefined && (updates.name.length < 3 || updates.name.length > 160)) {
+      throw new ApiError(422, "INVALID_ACCOUNT_NAME", "Informe um nome com ao menos 3 caracteres.");
+    }
+    if (updates.loginIdentifier !== undefined) {
+      if (
+        updates.loginIdentifier.length === 0 ||
+        updates.loginIdentifier.length > 160 ||
+        updates.loginIdentifier.includes(" ")
+      ) {
+        throw new ApiError(
+          422,
+          "INVALID_LOGIN_IDENTIFIER",
+          "Informe um login válido, sem espaços.",
+        );
+      }
+    }
+    if (updates.newPassword !== undefined) this.validateNewPassword(updates.newPassword);
+
+    const { newPassword, ...accountUpdates } = updates;
+    await this.repository.updateCurrentAccount(
+      principal.userId,
+      accountUpdates,
+      newPassword ? await hashPassword(newPassword) : null,
+      principal.sessionId,
+    );
+
+    return this.requireAccessibleContext(principal.userId);
   }
 
   async refreshSession(refreshToken: string): Promise<AuthSessionResult> {
