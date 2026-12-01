@@ -52,6 +52,48 @@ export function parsePasswordChangeBody(value: unknown): {
   };
 }
 
+export function parseCurrentAccountUpdateBody(value: unknown): {
+  name?: string;
+  loginIdentifier?: string;
+  themeModePreference?: "auto" | "light" | "dark";
+  newPassword?: string;
+} {
+  const body = objectBody(value);
+  const allowedFields = new Set(["name", "loginIdentifier", "themeModePreference", "newPassword"]);
+  if (Object.keys(body).some((field) => !allowedFields.has(field))) {
+    throw new ApiError(422, "VALIDATION_ERROR", "One or more fields are invalid.");
+  }
+
+  const updates: {
+    name?: string;
+    loginIdentifier?: string;
+    themeModePreference?: "auto" | "light" | "dark";
+    newPassword?: string;
+  } = {};
+
+  if ("name" in body) updates.name = requiredString(body, "name").trim();
+  if ("loginIdentifier" in body) {
+    updates.loginIdentifier = requiredString(body, "loginIdentifier").trim().toLowerCase();
+  }
+  if ("themeModePreference" in body) {
+    const themeModePreference = requiredString(body, "themeModePreference").trim().toLowerCase();
+    if (
+      themeModePreference !== "auto" &&
+      themeModePreference !== "light" &&
+      themeModePreference !== "dark"
+    ) {
+      throw new ApiError(422, "VALIDATION_ERROR", "Tema inválido.");
+    }
+    updates.themeModePreference = themeModePreference;
+  }
+  if ("newPassword" in body) updates.newPassword = requiredString(body, "newPassword");
+  if (Object.keys(updates).length === 0) {
+    throw new ApiError(422, "VALIDATION_ERROR", "Informe ao menos um campo da conta.");
+  }
+
+  return updates;
+}
+
 export function readBearerToken(authorizationHeader: string | undefined): string {
   const header = authorizationHeader ?? "";
   // Linear-time parsing prevents polynomial regex backtracking on malicious headers.

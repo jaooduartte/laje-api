@@ -37,6 +37,10 @@ const writeRequest = {
 
 export const publicContentTags = [
   {
+    name: "Teams",
+    description: "Cadastro administrativo de atléticas e times.",
+  },
+  {
     name: "League Events",
     description: "Calendário público da liga, reservas e administração de eventos.",
   },
@@ -47,6 +51,128 @@ export const publicContentTags = [
 ];
 
 export const publicContentPaths = {
+  "/api/v1/teams": {
+    post: {
+      tags: ["Teams"],
+      summary: "Cria uma atlética ou time",
+      operationId: "createTeam",
+      "x-implementation-status": implemented,
+      security: bearer,
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              additionalProperties: false,
+              required: ["name", "city", "division"],
+              properties: {
+                name: { type: "string", minLength: 1, maxLength: 255 },
+                city: { type: "string", minLength: 1, maxLength: 255 },
+                division: {
+                  anyOf: [
+                    { type: "string", enum: ["DIVISAO_PRINCIPAL", "DIVISAO_ACESSO"] },
+                    { type: "null" },
+                  ],
+                },
+              },
+            },
+          },
+        },
+      },
+      responses: {
+        "201": jsonData({ type: "object", additionalProperties: true }, "Atlética criada."),
+        "401": apiError,
+        "403": apiError,
+        "422": apiError,
+      },
+    },
+  },
+  "/api/v1/teams/{teamId}": {
+    put: {
+      tags: ["Teams"],
+      summary: "Atualiza uma atlética ou time",
+      operationId: "updateTeam",
+      "x-implementation-status": implemented,
+      security: bearer,
+      parameters: [
+        {
+          name: "teamId",
+          in: "path",
+          required: true,
+          schema: { type: "string", format: "uuid" },
+        },
+      ],
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              additionalProperties: false,
+              required: ["name", "city", "division"],
+              properties: {
+                name: { type: "string", minLength: 1, maxLength: 255 },
+                city: { type: "string", minLength: 1, maxLength: 255 },
+                division: {
+                  anyOf: [
+                    { type: "string", enum: ["DIVISAO_PRINCIPAL", "DIVISAO_ACESSO"] },
+                    { type: "null" },
+                  ],
+                },
+              },
+            },
+          },
+        },
+      },
+      responses: {
+        "200": jsonData({ type: "object", additionalProperties: true }, "Atlética atualizada."),
+        "401": apiError,
+        "403": apiError,
+        "404": apiError,
+        "422": apiError,
+      },
+    },
+  },
+  "/api/v1/teams/{teamId}/active": {
+    patch: {
+      tags: ["Teams"],
+      summary: "Ativa ou inativa uma atlética ou time",
+      operationId: "updateTeamActiveStatus",
+      "x-implementation-status": implemented,
+      security: bearer,
+      parameters: [
+        {
+          name: "teamId",
+          in: "path",
+          required: true,
+          schema: { type: "string", format: "uuid" },
+        },
+      ],
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              additionalProperties: false,
+              required: ["isActive"],
+              properties: {
+                isActive: { type: "boolean" },
+              },
+            },
+          },
+        },
+      },
+      responses: {
+        "200": jsonData({ type: "object", additionalProperties: true }, "Status atualizado."),
+        "401": apiError,
+        "403": apiError,
+        "404": apiError,
+        "422": apiError,
+      },
+    },
+  },
   "/api/v1/league-events": {
     get: {
       tags: ["League Events"],

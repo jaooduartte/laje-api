@@ -1,6 +1,13 @@
 export type AdminRole = "admin" | "eventos" | "mesa" | null;
 export type AdminPermissionLevel = "NONE" | "VIEW" | "EDIT";
 export type AdminPasswordStatus = "PENDING" | "ACTIVE";
+export type ThemeModePreference = "auto" | "light" | "dark";
+
+export interface CurrentAccountUpdate {
+  name?: string;
+  loginIdentifier?: string;
+  themeModePreference?: ThemeModePreference;
+}
 
 export interface AdminPermission {
   scope: string;
@@ -10,7 +17,10 @@ export interface AdminPermission {
 export interface AuthUser {
   id: string;
   name: string;
+  loginIdentifier: string;
   email: string | null;
+  passwordStatus: AdminPasswordStatus;
+  themeModePreference: ThemeModePreference;
   role: AdminRole;
   profile: { id: string; name: string } | null;
   permissions: AdminPermission[];
@@ -62,6 +72,12 @@ export interface AuthRepositoryPort {
   findAccountByIdentifier(identifier: string): Promise<AuthAccountRecord | null>;
   findAccountByUserId(userId: string): Promise<AuthAccountRecord | null>;
   getAdminContext(userId: string): Promise<AuthUser | null>;
+  updateCurrentAccount(
+    userId: string,
+    updates: CurrentAccountUpdate,
+    passwordHash: string | null,
+    currentSessionId: string,
+  ): Promise<void>;
   setupPassword(userId: string, passwordHash: string): Promise<void>;
   changePassword(userId: string, passwordHash: string, currentSessionId: string): Promise<void>;
   createSession(

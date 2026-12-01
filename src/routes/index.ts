@@ -20,6 +20,8 @@ import { appConfig } from "../config/app.config.js";
 import { createPublicAccessRouter } from "../modules/public-access/public-access.routes.js";
 import { createPublicRuntimeRouter } from "../modules/public-runtime/public-runtime.routes.js";
 import { createRealtimeReadRouter } from "../modules/realtime-read/realtime-read.routes.js";
+import { createSportsRouter } from "../modules/sports/sports.routes.js";
+import { createTeamsRouter } from "../modules/teams/teams.routes.js";
 
 export const apiRouter = Router();
 
@@ -49,6 +51,8 @@ apiRouter.use("/bracket-operations", createBracketOperationsRouter(authService))
 apiRouter.use("/auth", createAuthRouter(authService));
 apiRouter.use("/admin-runtime", createAdminRuntimeRouter(authService));
 apiRouter.use("/matches", createMatchesRouter(authService));
+apiRouter.use("/teams", createTeamsRouter(authService));
+apiRouter.use(createSportsRouter(authService));
 apiRouter.use("/championships", createChampionshipsRouter(authService));
 apiRouter.use("/league-events", createLeagueEventConflictsRouter());
 apiRouter.use("/league-events", createLeagueEventsRouter(authService));

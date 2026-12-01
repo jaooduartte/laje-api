@@ -5,6 +5,7 @@ import type { AuthenticatedRequest } from "./auth.middleware.js";
 import {
   parseLoginBody,
   parseLoginIdentifierBody,
+  parseCurrentAccountUpdateBody,
   parsePasswordChangeBody,
   parsePasswordSetupBody,
   readCookie,
@@ -78,6 +79,18 @@ export class AuthController {
   readonly getMe: RequestHandler = (request, response, next) => {
     try {
       response.status(200).json({ data: this.requirePrincipal(request).user });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  readonly updateCurrentAccount: RequestHandler = async (request, response, next) => {
+    try {
+      const principal = this.requirePrincipal(request);
+      const updates = parseCurrentAccountUpdateBody(request.body);
+      response
+        .status(200)
+        .json({ data: await this.authService.updateCurrentAccount(principal, updates) });
     } catch (error) {
       next(error);
     }

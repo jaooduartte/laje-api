@@ -32,6 +32,22 @@ class FakeAuthRepository implements AuthRepositoryPort {
     return this.user;
   }
 
+  readonly accountUpdates: {
+    userId: string;
+    updates: Record<string, unknown>;
+    passwordHash: string | null;
+    currentSessionId: string;
+  }[] = [];
+
+  async updateCurrentAccount(
+    userId: string,
+    updates: Record<string, unknown>,
+    passwordHash: string | null,
+    currentSessionId: string,
+  ): Promise<void> {
+    this.accountUpdates.push({ userId, updates, passwordHash, currentSessionId });
+  }
+
   async setupPassword(_userId: string, passwordHash: string): Promise<void> {
     this.account = { ...this.account, passwordHash, passwordStatus: "ACTIVE" };
   }
@@ -88,10 +104,16 @@ class FakeAuthRepository implements AuthRepositoryPort {
 const user: AuthUser = {
   id: "00000000-0000-0000-0000-000000000001",
   name: "João Duarte",
+  loginIdentifier: "joao",
   email: "admin@example.com",
+  passwordStatus: "ACTIVE",
+  themeModePreference: "auto",
   role: "admin",
   profile: { id: "00000000-0000-0000-0000-000000000003", name: "Administrador" },
-  permissions: [{ scope: "control", level: "EDIT" }],
+  permissions: [
+    { scope: "control", level: "EDIT" },
+    { scope: "account", level: "EDIT" },
+  ],
   canAccessAdminPanel: true,
 };
 
@@ -145,4 +167,39 @@ test("active login rejects an invalid password and refresh rotates the token", a
   const refreshed = await service.refreshSession(session.refreshToken);
   assert.notEqual(refreshed.refreshToken, session.refreshToken);
   await assert.rejects(() => service.refreshSession(session.refreshToken));
+});
+
+test("current account changes validate permission and hash a new password", async () => {
+  const repository = new FakeAuthRepository(
+    {
+      userId: user.id,
+      loginIdentifier: "joao",
+      passwordStatus: "ACTIVE",
+      name: "João Duarte",
+      email: "admin@example.com",
+      passwordHash: "existing-hash",
+    },
+    user,
+  );
+  const service = new AuthService(repository, config);
+
+  await service.updateCurrentAccount(
+    { userId: user.id, sessionId: "current-session", user },
+    {
+      name: "João Atualizado",
+      loginIdentifier: "joao.atualizado",
+      themeModePreference: "dark",
+      newPassword: "new-password-123",
+    },
+  );
+
+  assert.equal(repository.accountUpdates.length, 1);
+  assert.equal(repository.accountUpdates[0]?.userId, user.id);
+  assert.deepEqual(repository.accountUpdates[0]?.updates, {
+    name: "João Atualizado",
+    loginIdentifier: "joao.atualizado",
+    themeModePreference: "dark",
+  });
+  assert.notEqual(repository.accountUpdates[0]?.passwordHash, "new-password-123");
+  assert.equal(repository.accountUpdates[0]?.currentSessionId, "current-session");
 });

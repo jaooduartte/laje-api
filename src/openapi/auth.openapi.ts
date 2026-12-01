@@ -134,6 +134,39 @@ export const authPaths = {
         "403": errorResponses["403"],
       },
     },
+    patch: {
+      tags: ["Authentication"],
+      summary: "Atualiza os dados da própria conta administrativa",
+      operationId: "updateCurrentAdminAccount",
+      security: [{ bearerAuth: [] }],
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: { $ref: "#/components/schemas/CurrentAccountUpdateRequest" },
+          },
+        },
+      },
+      responses: {
+        "200": {
+          description: "Conta administrativa atualizada.",
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["data"],
+                properties: { data: { $ref: "#/components/schemas/AuthUser" } },
+              },
+            },
+          },
+        },
+        ...errorResponses,
+        "409": {
+          description: "Conflito com outro login administrativo.",
+          content: { "application/json": { schema: { $ref: "#/components/schemas/ApiError" } } },
+        },
+      },
+    },
   },
   "/api/v1/auth/password": {
     patch: {
@@ -156,6 +189,50 @@ export const authPaths = {
 } as const;
 
 export const authSchemas = {
+  AuthUser: {
+    type: "object",
+    required: [
+      "id",
+      "name",
+      "loginIdentifier",
+      "email",
+      "passwordStatus",
+      "themeModePreference",
+      "role",
+      "profile",
+      "permissions",
+      "canAccessAdminPanel",
+    ],
+    additionalProperties: false,
+    properties: {
+      id: { type: "string", format: "uuid" },
+      name: { type: "string" },
+      loginIdentifier: { type: "string" },
+      email: { type: ["string", "null"] },
+      passwordStatus: { type: "string", enum: ["PENDING", "ACTIVE"] },
+      themeModePreference: { type: "string", enum: ["auto", "light", "dark"] },
+      role: { type: ["string", "null"], enum: ["admin", "eventos", "mesa", null] },
+      profile: {
+        oneOf: [{ $ref: "#/components/schemas/AdminProfile" }, { type: "null" }],
+      },
+      permissions: {
+        type: "array",
+        items: { $ref: "#/components/schemas/AdminPermission" },
+      },
+      canAccessAdminPanel: { type: "boolean" },
+    },
+  },
+  CurrentAccountUpdateRequest: {
+    type: "object",
+    minProperties: 1,
+    additionalProperties: false,
+    properties: {
+      name: { type: "string", minLength: 3, maxLength: 160 },
+      loginIdentifier: { type: "string", minLength: 1, maxLength: 160 },
+      newPassword: { type: "string", minLength: 8, maxLength: 128, format: "password" },
+      themeModePreference: { type: "string", enum: ["auto", "light", "dark"] },
+    },
+  },
   LoginStateRequest: {
     type: "object",
     required: ["loginIdentifier"],
