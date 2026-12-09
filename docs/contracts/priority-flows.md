@@ -110,14 +110,14 @@ O frontend atual lê `matches` diretamente via Supabase, aplica filtros no clien
 
 ### Endpoints
 
-| Método  | Endpoint                               | Autenticação                | Finalidade                               |
-| ------- | -------------------------------------- | --------------------------- | ---------------------------------------- |
-| `GET`   | `/api/v1/matches`                      | pública                     | listar jogos com filtros/paginação       |
-| `GET`   | `/api/v1/matches/{matchId}`            | pública                     | consultar um jogo                        |
-| `POST`  | `/api/v1/matches/{matchId}/start`                | Bearer JWT + `control:EDIT` | iniciar jogo                             |
-| `PATCH` | `/api/v1/matches/{matchId}/representation-mode` | Bearer JWT + `control:EDIT` | alterar representação da CO             |
-| `PATCH` | `/api/v1/matches/{matchId}/scoreboard`           | Bearer JWT + `control:EDIT` | atualizar placar/cartões/estado corrente |
-| `POST`  | `/api/v1/matches/{matchId}/finish`     | Bearer JWT + `control:EDIT` | encerrar jogo                            |
+| Método  | Endpoint                                        | Autenticação                | Finalidade                               |
+| ------- | ----------------------------------------------- | --------------------------- | ---------------------------------------- |
+| `GET`   | `/api/v1/matches`                               | pública                     | listar jogos com filtros/paginação       |
+| `GET`   | `/api/v1/matches/{matchId}`                     | pública                     | consultar um jogo                        |
+| `POST`  | `/api/v1/matches/{matchId}/start`               | Bearer JWT + `control:EDIT` | iniciar jogo                             |
+| `PATCH` | `/api/v1/matches/{matchId}/representation-mode` | Bearer JWT + `control:EDIT` | alterar representação da CO              |
+| `PATCH` | `/api/v1/matches/{matchId}/scoreboard`          | Bearer JWT + `control:EDIT` | atualizar placar/cartões/estado corrente |
+| `POST`  | `/api/v1/matches/{matchId}/finish`              | Bearer JWT + `control:EDIT` | encerrar jogo                            |
 
 ### Consulta de jogos
 

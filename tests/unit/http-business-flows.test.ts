@@ -242,9 +242,9 @@ test("LAJE-38 HTTP controller coverage uses only synthetic database adapters", a
   const representationUpdateStatement = executedSql[representationUpdateIndex];
   assert.ok(representationUpdateStatement);
   assert.ok(
-    representationUpdateStatement.replace(/\s+/g, " ").includes(
-      "WHERE id = $1 AND status = 'SCHEDULED'",
-    ),
+    representationUpdateStatement
+      .replace(/\s+/g, " ")
+      .includes("WHERE id = $1 AND status = 'SCHEDULED'"),
   );
   assert.deepEqual(executedParameters[representationUpdateIndex], [ID, "CO"]);
   const representationAuditIndex = executedSql.findLastIndex((statement) =>
@@ -257,14 +257,8 @@ test("LAJE-38 HTTP controller coverage uses only synthetic database adapters", a
   const representationNewData = representationAuditParameters[6];
   assert.ok(representationOldData && typeof representationOldData === "object");
   assert.ok(representationNewData && typeof representationNewData === "object");
-  assert.equal(
-    (representationOldData as Record<string, unknown>).manualRepresentationMode,
-    "AUTO",
-  );
-  assert.equal(
-    (representationNewData as Record<string, unknown>).manualRepresentationMode,
-    "CO",
-  );
+  assert.equal((representationOldData as Record<string, unknown>).manualRepresentationMode, "AUTO");
+  assert.equal((representationNewData as Record<string, unknown>).manualRepresentationMode, "CO");
   assert.equal(
     (
       await call("/matches/" + ID + "/representation-mode", {

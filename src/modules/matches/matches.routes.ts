@@ -1310,7 +1310,11 @@ export function createMatchesRouter(authService: AuthService): Router {
             [matchId, representationMode],
           );
           if (result.rows.length === 0) {
-            throw new ApiError(409, "MATCH_UPDATE_CONFLICT", "O jogo foi alterado concorrentemente.");
+            throw new ApiError(
+              409,
+              "MATCH_UPDATE_CONFLICT",
+              "O jogo foi alterado concorrentemente.",
+            );
           }
           const newMatch = await getMatch(transaction, matchId);
           if (!newMatch) {
