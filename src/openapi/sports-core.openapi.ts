@@ -9,6 +9,11 @@ const error = (description: string) => ({
   content: json({ $ref: "#/components/schemas/ApiError" }),
 });
 const bearer = [{ bearerAuth: [] }];
+const matchDtoSuccess = () =>
+  success({
+    type: "object",
+    properties: { data: { $ref: "#/components/schemas/MatchDto" } },
+  });
 const championshipId = {
   name: "championshipId",
   in: "path",
@@ -83,10 +88,7 @@ export const sportsCorePaths = {
       "x-implementation-status": implemented,
       parameters: [matchId],
       responses: {
-        "200": success({
-          type: "object",
-          properties: { data: { $ref: "#/components/schemas/MatchDto" } },
-        }),
+        "200": matchDtoSuccess(),
         "404": error("Jogo não encontrado."),
       },
     },
@@ -100,13 +102,38 @@ export const sportsCorePaths = {
       security: bearer,
       parameters: [matchId],
       responses: {
-        "200": success({
-          type: "object",
-          properties: { data: { $ref: "#/components/schemas/MatchDto" } },
-        }),
+        "200": matchDtoSuccess(),
         "401": error("Sessão inválida."),
         "403": error("Permissão control:EDIT necessária."),
         "409": error("Estado do jogo incompatível."),
+      },
+    },
+  },
+  "/api/v1/matches/{matchId}/representation-mode": {
+    patch: {
+      tags: ["Matches"],
+      summary: "Atualiza o modo de representação da CO em um jogo agendado",
+      operationId: "updateMatchRepresentationMode",
+      "x-implementation-status": implemented,
+      security: bearer,
+      parameters: [matchId],
+      requestBody: {
+        required: true,
+        content: json({
+          type: "object",
+          required: ["representationMode"],
+          properties: {
+            representationMode: { type: "string", enum: ["AUTO", "CO"] },
+          },
+        }),
+      },
+      responses: {
+        "200": matchDtoSuccess(),
+        "401": error("Sessão inválida."),
+        "403": error("Permissão control:EDIT necessária."),
+        "404": error("Jogo não encontrado."),
+        "409": error("O jogo deve estar agendado."),
+        "422": error("Payload inválido."),
       },
     },
   },
@@ -123,10 +150,7 @@ export const sportsCorePaths = {
         content: json({ $ref: "#/components/schemas/ScoreboardUpdateRequest" }),
       },
       responses: {
-        "200": success({
-          type: "object",
-          properties: { data: { $ref: "#/components/schemas/MatchDto" } },
-        }),
+        "200": matchDtoSuccess(),
         "409": error("Jogo não está ao vivo ou sofreu atualização concorrente."),
         "422": error("Payload inválido."),
       },
@@ -145,10 +169,7 @@ export const sportsCorePaths = {
         content: json({ $ref: "#/components/schemas/MatchFinishRequest" }),
       },
       responses: {
-        "200": success({
-          type: "object",
-          properties: { data: { $ref: "#/components/schemas/MatchDto" } },
-        }),
+        "200": matchDtoSuccess(),
         "409": error("Jogo não está ao vivo ou sofreu atualização concorrente."),
       },
     },
@@ -162,10 +183,7 @@ export const sportsCorePaths = {
       security: bearer,
       parameters: [matchId],
       responses: {
-        "200": success({
-          type: "object",
-          properties: { data: { $ref: "#/components/schemas/MatchDto" } },
-        }),
+        "200": matchDtoSuccess(),
         "409": error("Estado do jogo incompatível."),
       },
     },

@@ -92,6 +92,7 @@ test("LAJE-38 HTTP controller coverage uses only synthetic database adapters", a
   let status = "SCHEDULED";
   let homeScore = 0;
   let awayScore = 0;
+  let manualRepresentationMode = "AUTO";
   const match = () => ({
     id: ID,
     championshipId: ID,
@@ -102,6 +103,7 @@ test("LAJE-38 HTTP controller coverage uses only synthetic database adapters", a
     status,
     homeScore,
     awayScore,
+    manualRepresentationMode,
     naipe: "MASCULINO",
     division: null,
     courtName: "Ginásio",
@@ -120,6 +122,9 @@ test("LAJE-38 HTTP controller coverage uses only synthetic database adapters", a
       /UPDATE public.matches SET/.test(statement) ||
       /UPDATE public.matches\s+SET/.test(statement)
     ) {
+      if (/SET manual_representation_mode = \$2/.test(statement)) {
+        manualRepresentationMode = String(parameters?.[1]);
+      }
       if (/SET status = 'LIVE'/.test(statement)) status = "LIVE";
       else if (/SET status = 'FINISHED'/.test(statement)) status = "FINISHED";
       else if (/SET\s+status = 'SCHEDULED'/.test(statement)) status = "SCHEDULED";
@@ -221,10 +226,71 @@ test("LAJE-38 HTTP controller coverage uses only synthetic database adapters", a
   assert.equal((await call("/matches?status=WRONG")).status, 422);
   assert.equal((await call("/championships/" + ID + "/calendar?seasonYear=2026")).status, 200);
 
+  const representationMode = await call("/matches/" + ID + "/representation-mode", {
+    method: "PATCH",
+    body: JSON.stringify({ representationMode: "CO" }),
+  });
+  assert.equal(representationMode.status, 200);
+  assert.equal(
+    (representationMode.body.data as Record<string, unknown>).manualRepresentationMode,
+    "CO",
+  );
+  const representationUpdateIndex = executedSql.findLastIndex((statement) =>
+    statement.includes("SET manual_representation_mode = $2, updated_at = now()"),
+  );
+  assert.notEqual(representationUpdateIndex, -1);
+  const representationUpdateStatement = executedSql[representationUpdateIndex];
+  assert.ok(representationUpdateStatement);
+  assert.ok(
+    representationUpdateStatement
+      .replace(/\s+/g, " ")
+      .includes("WHERE id = $1 AND status = 'SCHEDULED'"),
+  );
+  assert.deepEqual(executedParameters[representationUpdateIndex], [ID, "CO"]);
+  const representationAuditIndex = executedSql.findLastIndex((statement) =>
+    statement.includes("INSERT INTO public.admin_action_logs"),
+  );
+  assert.notEqual(representationAuditIndex, -1);
+  const representationAuditParameters = executedParameters[representationAuditIndex];
+  assert.ok(representationAuditParameters);
+  const representationOldData = representationAuditParameters[5];
+  const representationNewData = representationAuditParameters[6];
+  assert.ok(representationOldData && typeof representationOldData === "object");
+  assert.ok(representationNewData && typeof representationNewData === "object");
+  assert.equal((representationOldData as Record<string, unknown>).manualRepresentationMode, "AUTO");
+  assert.equal((representationNewData as Record<string, unknown>).manualRepresentationMode, "CO");
+  assert.equal(
+    (
+      await call("/matches/" + ID + "/representation-mode", {
+        method: "PATCH",
+        body: JSON.stringify({ representationMode: "INVALID" }),
+      })
+    ).status,
+    422,
+  );
+  assert.equal(
+    (
+      await call("/matches/" + ID + "/representation-mode", {
+        method: "PATCH",
+        body: JSON.stringify({}),
+      })
+    ).status,
+    422,
+  );
+
   // Authenticated control traverses scheduling, scoreboard and completion handlers.
   const started = await call("/matches/" + ID + "/start", { method: "POST" });
   assert.equal(started.status, 200);
   assert.equal((started.body.data as Record<string, unknown>).status, "LIVE");
+  assert.equal(
+    (
+      await call("/matches/" + ID + "/representation-mode", {
+        method: "PATCH",
+        body: JSON.stringify({ representationMode: "AUTO" }),
+      })
+    ).status,
+    409,
+  );
   const score = await call("/matches/" + ID + "/scoreboard", {
     method: "PATCH",
     body: JSON.stringify({ homeScore: 2, awayScore: 1 }),

@@ -110,13 +110,14 @@ O frontend atual lê `matches` diretamente via Supabase, aplica filtros no clien
 
 ### Endpoints
 
-| Método  | Endpoint                               | Autenticação                | Finalidade                               |
-| ------- | -------------------------------------- | --------------------------- | ---------------------------------------- |
-| `GET`   | `/api/v1/matches`                      | pública                     | listar jogos com filtros/paginação       |
-| `GET`   | `/api/v1/matches/{matchId}`            | pública                     | consultar um jogo                        |
-| `POST`  | `/api/v1/matches/{matchId}/start`      | Bearer JWT + `control:EDIT` | iniciar jogo                             |
-| `PATCH` | `/api/v1/matches/{matchId}/scoreboard` | Bearer JWT + `control:EDIT` | atualizar placar/cartões/estado corrente |
-| `POST`  | `/api/v1/matches/{matchId}/finish`     | Bearer JWT + `control:EDIT` | encerrar jogo                            |
+| Método  | Endpoint                                        | Autenticação                | Finalidade                               |
+| ------- | ----------------------------------------------- | --------------------------- | ---------------------------------------- |
+| `GET`   | `/api/v1/matches`                               | pública                     | listar jogos com filtros/paginação       |
+| `GET`   | `/api/v1/matches/{matchId}`                     | pública                     | consultar um jogo                        |
+| `POST`  | `/api/v1/matches/{matchId}/start`               | Bearer JWT + `control:EDIT` | iniciar jogo                             |
+| `PATCH` | `/api/v1/matches/{matchId}/representation-mode` | Bearer JWT + `control:EDIT` | alterar representação da CO              |
+| `PATCH` | `/api/v1/matches/{matchId}/scoreboard`          | Bearer JWT + `control:EDIT` | atualizar placar/cartões/estado corrente |
+| `POST`  | `/api/v1/matches/{matchId}/finish`              | Bearer JWT + `control:EDIT` | encerrar jogo                            |
 
 ### Consulta de jogos
 
@@ -135,6 +136,10 @@ O frontend atual lê `matches` diretamente via Supabase, aplica filtros no clien
 - `sort` e `order` conforme allowlist do endpoint.
 
 A resposta usa `MatchDto`, com dados suficientes para páginas públicas e operação ao vivo sem replicar o formato de joins do Supabase. Equipes e modalidade são objetos aninhados, enquanto identificadores e campos de agenda permanecem explícitos.
+
+### Alterar representação da CO
+
+`PATCH /api/v1/matches/{matchId}/representation-mode` aceita `representationMode` com `AUTO` ou `CO`. A operação só é válida para partidas `SCHEDULED`, atualiza o modo de representação e preserva data, horário, quadra e posição de uma realocação manual.
 
 ### Iniciar jogo
 
