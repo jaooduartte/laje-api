@@ -1353,7 +1353,11 @@ export function createMatchesRouter(authService: AuthService): Router {
         "Somente jogos agendados podem ser iniciados.",
         "Jogo iniciado via laje-api.",
         `UPDATE public.matches
-           SET status = 'LIVE', start_time = COALESCE(start_time, now()), updated_at = now()
+           SET status = 'LIVE',
+               scheduled_start_time = COALESCE(scheduled_start_time, start_time),
+               start_time = now(),
+               end_time = NULL,
+               updated_at = now()
            WHERE id = $1 AND status = 'SCHEDULED'
            RETURNING id`,
         [matchId],
@@ -1461,7 +1465,7 @@ export function createMatchesRouter(authService: AuthService): Router {
           "status = 'FINISHED'",
           oldMatch.status === "SCHEDULED"
             ? "start_time = COALESCE(start_time, now())"
-            : "end_time = COALESCE(end_time, now())",
+            : "end_time = now()",
           "updated_at = now()",
         ];
         const parameters: unknown[] = [matchId];

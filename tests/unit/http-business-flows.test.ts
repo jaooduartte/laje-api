@@ -282,6 +282,18 @@ test("LAJE-38 HTTP controller coverage uses only synthetic database adapters", a
   const started = await call("/matches/" + ID + "/start", { method: "POST" });
   assert.equal(started.status, 200);
   assert.equal((started.body.data as Record<string, unknown>).status, "LIVE");
+  const startIndex = executedSql.findLastIndex((statement) =>
+    statement.includes("SET status = 'LIVE'"),
+  );
+  assert.notEqual(startIndex, -1);
+  const startStatement = executedSql[startIndex];
+  assert.ok(startStatement);
+  const normalizedStartStatement = startStatement.replace(/\s+/g, " ");
+  assert.ok(
+    normalizedStartStatement.includes(
+      "scheduled_start_time = COALESCE(scheduled_start_time, start_time), start_time = now(), end_time = NULL",
+    ),
+  );
   assert.equal(
     (
       await call("/matches/" + ID + "/representation-mode", {
@@ -321,6 +333,11 @@ test("LAJE-38 HTTP controller coverage uses only synthetic database adapters", a
   });
   assert.equal(finished.status, 200);
   assert.equal((finished.body.data as Record<string, unknown>).status, "FINISHED");
+  const finishIndex = executedSql.findLastIndex((statement) =>
+    statement.includes("SET status = 'FINISHED'"),
+  );
+  assert.notEqual(finishIndex, -1);
+  assert.match(executedSql[finishIndex] ?? "", /end_time = now\(\)/);
 
   // The remaining public-resource reads are still tested with deterministic empty results.
   const publicPaths = [
