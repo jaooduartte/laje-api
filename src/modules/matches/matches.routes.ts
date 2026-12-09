@@ -26,6 +26,7 @@ import { propagateExistingKnockoutResult } from "../brackets/knockout-progress.s
 import { recalculateCollectiveStandings } from "../standings/standings.repository.js";
 
 const MATCH_STATUSES = ["SCHEDULED", "LIVE", "FINISHED"] as const;
+const MATCH_REPRESENTATION_MODES = ["AUTO", "CO"] as const;
 const MATCH_NAIPES = ["MASCULINO", "FEMININO", "MISTO"] as const;
 const TEAM_DIVISIONS = ["DIVISAO_PRINCIPAL", "DIVISAO_ACESSO"] as const;
 
@@ -1272,6 +1273,65 @@ export function createMatchesRouter(authService: AuthService): Router {
       next(error);
     }
   });
+
+  router.patch(
+    "/:matchId/representation-mode",
+    ...requireControlEdit,
+    async (request, response, next) => {
+      try {
+        const matchId = requireUuid(request.params.matchId, "matchId");
+        const payload = requireRecord(request.body);
+        const representationMode = optionalEnum(
+          payload.representationMode,
+          "representationMode",
+          MATCH_REPRESENTATION_MODES,
+        );
+        if (representationMode === undefined) {
+          throw new ApiError(422, "VALIDATION_ERROR", "Informe o modo de representação da CO.");
+        }
+
+        const updated = await database.transaction(async (transaction) => {
+          const oldMatch = await getMatch(transaction, matchId);
+          if (!oldMatch) {
+            throw new ApiError(404, "MATCH_NOT_FOUND", "Jogo não encontrado.");
+          }
+          if (oldMatch.status !== "SCHEDULED") {
+            throw new ApiError(
+              409,
+              "MATCH_STATE_CONFLICT",
+              "Somente jogos agendados podem alterar a representação da CO.",
+            );
+          }
+          const result = await transaction.query(
+            `UPDATE public.matches
+               SET manual_representation_mode = $2, updated_at = now()
+               WHERE id = $1 AND status = 'SCHEDULED'
+               RETURNING id`,
+            [matchId, representationMode],
+          );
+          if (result.rows.length === 0) {
+            throw new ApiError(409, "MATCH_UPDATE_CONFLICT", "O jogo foi alterado concorrentemente.");
+          }
+          const newMatch = await getMatch(transaction, matchId);
+          if (!newMatch) {
+            throw new ApiError(404, "MATCH_NOT_FOUND", "Jogo não encontrado.");
+          }
+          await insertAudit(
+            transaction,
+            request as AuthenticatedRequest,
+            matchId,
+            "Modo de representação da CO atualizado via laje-api.",
+            oldMatch,
+            newMatch,
+          );
+          return newMatch;
+        });
+        response.status(200).json({ data: updated });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
 
   router.post("/:matchId/start", ...requireControlEdit, async (request, response, next) => {
     try {

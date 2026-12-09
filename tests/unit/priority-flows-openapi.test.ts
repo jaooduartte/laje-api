@@ -7,6 +7,7 @@ const implementedSportsCoreOperations = [
   ["/api/v1/matches", "get"],
   ["/api/v1/matches/{matchId}", "get"],
   ["/api/v1/matches/{matchId}/start", "post"],
+  ["/api/v1/matches/{matchId}/representation-mode", "patch"],
   ["/api/v1/matches/{matchId}/scoreboard", "patch"],
   ["/api/v1/matches/{matchId}/finish", "post"],
   ["/api/v1/matches/{matchId}/return-to-scheduled", "post"],

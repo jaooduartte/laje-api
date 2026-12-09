@@ -110,6 +110,37 @@ export const sportsCorePaths = {
       },
     },
   },
+  "/api/v1/matches/{matchId}/representation-mode": {
+    patch: {
+      tags: ["Matches"],
+      summary: "Atualiza o modo de representação da CO em um jogo agendado",
+      operationId: "updateMatchRepresentationMode",
+      "x-implementation-status": implemented,
+      security: bearer,
+      parameters: [matchId],
+      requestBody: {
+        required: true,
+        content: json({
+          type: "object",
+          required: ["representationMode"],
+          properties: {
+            representationMode: { type: "string", enum: ["AUTO", "CO"] },
+          },
+        }),
+      },
+      responses: {
+        "200": success({
+          type: "object",
+          properties: { data: { $ref: "#/components/schemas/MatchDto" } },
+        }),
+        "401": error("Sessão inválida."),
+        "403": error("Permissão control:EDIT necessária."),
+        "404": error("Jogo não encontrado."),
+        "409": error("O jogo deve estar agendado."),
+        "422": error("Payload inválido."),
+      },
+    },
+  },
   "/api/v1/matches/{matchId}/scoreboard": {
     patch: {
       tags: ["Matches"],
