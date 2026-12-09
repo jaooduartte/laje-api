@@ -172,6 +172,10 @@ Resposta `200`: `MatchDto` atualizado no envelope padrão.
 
 Campos não aplicáveis podem ser omitidos. O backend é responsável por validar valores negativos, regras da modalidade e estado do jogo.
 
+### Iniciar jogo
+
+Ao iniciar um jogo, `POST /api/v1/matches/{matchId}/start` preserva o horário previsto em `scheduled_start_time` quando ainda não houver um valor separado, registra o início real em `start_time` e limpa o fim previsto. O encerramento registra o horário real em `end_time`, mantendo a validação de que ele seja posterior ao início.
+
 ### Encerrar jogo
 
 `POST /api/v1/matches/{matchId}/finish` finaliza um jogo `LIVE`. O payload pode informar o placar final e flags de walkover quando aplicáveis; a implementação deverá executar as regras de domínio e atualizações derivadas de classificação em transação controlada.
