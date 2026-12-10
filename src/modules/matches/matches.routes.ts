@@ -1535,6 +1535,150 @@ export function createMatchesRouter(authService: AuthService): Router {
   });
 
   router.post(
+    "/:matchId/return-to-live",
+    ...requireControlEdit,
+    async (request, response, next) => {
+      try {
+        const matchId = requireUuid(request.params.matchId, "matchId");
+        const updated = await database.transaction(async (transaction) => {
+          const oldMatch = await getMatch(transaction, matchId);
+          if (!oldMatch) {
+            throw new ApiError(404, "MATCH_NOT_FOUND", "Jogo não encontrado.");
+          }
+          if (oldMatch.status !== "FINISHED") {
+            throw new ApiError(
+              409,
+              "MATCH_STATE_CONFLICT",
+              "Somente jogos encerrados podem voltar ao vivo.",
+            );
+          }
+
+          const bracketMatchResult = await transaction.query(
+            `SELECT bm.id, bm.competition_id AS "competitionId", bm.phase,
+                    bm.next_bracket_match_id AS "nextBracketMatchId",
+                    EXISTS (
+                      SELECT 1
+                        FROM public.championship_bracket_matches downstream_match
+                       WHERE downstream_match.source_home_bracket_match_id = bm.id
+                          OR downstream_match.source_away_bracket_match_id = bm.id
+                    ) AS "hasDownstreamMatch"
+               FROM public.championship_bracket_matches bm
+              WHERE bm.match_id = $1
+              FOR UPDATE OF bm`,
+            [matchId],
+          );
+          const bracketMatch = bracketMatchResult.rows[0];
+          const hasDownstreamMatch =
+            bracketMatch?.nextBracketMatchId != null || bracketMatch?.hasDownstreamMatch === true;
+
+          if (hasDownstreamMatch) {
+            throw new ApiError(
+              409,
+              "MATCH_HAS_DOWNSTREAM_RESULT",
+              "O resultado deste jogo já foi usado em uma fase seguinte.",
+            );
+          }
+
+          if (bracketMatch && bracketMatch.phase !== "KNOCKOUT") {
+            const knockoutMatchResult = await transaction.query(
+              `SELECT EXISTS (
+                 SELECT 1
+                   FROM public.championship_bracket_matches
+                  WHERE competition_id = $1 AND phase = 'KNOCKOUT'
+               ) AS "hasKnockoutMatches"`,
+              [bracketMatch.competitionId],
+            );
+            if (knockoutMatchResult.rows[0]?.hasKnockoutMatches === true) {
+              throw new ApiError(
+                409,
+                "MATCH_HAS_DOWNSTREAM_RESULT",
+                "A fase eliminatória já foi gerada para esta competição.",
+              );
+            }
+          }
+
+          const result = await transaction.query(
+            `UPDATE public.matches SET
+              status = 'LIVE',
+              start_time = COALESCE(start_time, now()),
+              end_time = NULL,
+              home_penalty_score = NULL,
+              away_penalty_score = NULL,
+              resolved_tie_breaker_rule = NULL,
+              resolved_tie_break_winner_team_id = NULL,
+              is_walkover = false,
+              is_double_walkover = false,
+              walkover_loser_team_id = NULL,
+              is_score_sheet_reviewed = false,
+              updated_at = now()
+             WHERE id = $1 AND status = 'FINISHED'
+             RETURNING id`,
+            [matchId],
+          );
+          if (result.rows.length === 0) {
+            throw new ApiError(
+              409,
+              "MATCH_UPDATE_CONFLICT",
+              "O jogo foi alterado concorrentemente.",
+            );
+          }
+
+          if (bracketMatch?.phase === "KNOCKOUT") {
+            await transaction.query(
+              "UPDATE public.championship_bracket_matches SET winner_team_id = NULL WHERE id = $1",
+              [bracketMatch.id],
+            );
+          }
+
+          const newMatch = await getMatch(transaction, matchId);
+          if (!newMatch) {
+            throw new ApiError(404, "MATCH_NOT_FOUND", "Jogo não encontrado.");
+          }
+
+          await recalculateCollectiveStandings(transaction, {
+            championshipId: String(newMatch.championshipId),
+            seasonYear: Number(newMatch.seasonYear),
+            sportId: String(newMatch.sportId),
+            naipe: String(newMatch.naipe),
+            division: typeof newMatch.division == "string" ? newMatch.division : null,
+          });
+
+          await insertAudit(
+            transaction,
+            request as AuthenticatedRequest,
+            matchId,
+            "Jogo encerrado reaberto ao vivo via laje-api.",
+            oldMatch,
+            newMatch,
+          );
+          return newMatch;
+        });
+        response.status(200).json({ data: updated });
+      } catch (error) {
+        if (
+          typeof error === "object" &&
+          error !== null &&
+          "code" in error &&
+          error.code === "P0001" &&
+          "message" in error &&
+          error.message ===
+            "Todas as quadras compatíveis desta modalidade já estão ocupadas neste dia."
+        ) {
+          next(
+            new ApiError(
+              409,
+              "MATCH_COURT_CAPACITY_CONFLICT",
+              "Todas as quadras compatíveis desta modalidade já estão ocupadas neste dia.",
+            ),
+          );
+          return;
+        }
+        next(error);
+      }
+    },
+  );
+
+  router.post(
     "/:matchId/return-to-scheduled",
     ...requireControlEdit,
     async (request, response, next) => {

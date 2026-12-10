@@ -188,6 +188,23 @@ export const sportsCorePaths = {
       },
     },
   },
+  "/api/v1/matches/{matchId}/return-to-live": {
+    post: {
+      tags: ["Matches"],
+      summary: "Reabre ao vivo um jogo encerrado sem resultado dependente",
+      operationId: "returnMatchToLive",
+      "x-implementation-status": implemented,
+      security: bearer,
+      parameters: [matchId],
+      responses: {
+        "200": matchDtoSuccess(),
+        "401": error("Sessão inválida."),
+        "403": error("Permissão control:EDIT necessária."),
+        "404": error("Jogo não encontrado."),
+        "409": error("Estado incompatível, resultado dependente ou limite de quadras ao vivo."),
+      },
+    },
+  },
   "/api/v1/championships": {
     get: {
       tags: ["Championships"],

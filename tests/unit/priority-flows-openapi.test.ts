@@ -11,6 +11,7 @@ const implementedSportsCoreOperations = [
   ["/api/v1/matches/{matchId}/scoreboard", "patch"],
   ["/api/v1/matches/{matchId}/finish", "post"],
   ["/api/v1/matches/{matchId}/return-to-scheduled", "post"],
+  ["/api/v1/matches/{matchId}/return-to-live", "post"],
   ["/api/v1/championships", "get"],
   ["/api/v1/championships/{championshipId}", "get"],
   ["/api/v1/championships/{championshipId}/standings", "get"],

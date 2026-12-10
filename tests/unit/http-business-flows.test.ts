@@ -93,6 +93,9 @@ test("LAJE-38 HTTP controller coverage uses only synthetic database adapters", a
   let homeScore = 0;
   let awayScore = 0;
   let manualRepresentationMode = "AUTO";
+  const bracketPhase = "KNOCKOUT";
+  let bracketNextMatchId: string | null = null;
+  let rejectReopenForCourtCapacity = false;
   const match = () => ({
     id: ID,
     championshipId: ID,
@@ -125,14 +128,40 @@ test("LAJE-38 HTTP controller coverage uses only synthetic database adapters", a
       if (/SET manual_representation_mode = \$2/.test(statement)) {
         manualRepresentationMode = String(parameters?.[1]);
       }
-      if (/SET status = 'LIVE'/.test(statement)) status = "LIVE";
-      else if (/SET status = 'FINISHED'/.test(statement)) status = "FINISHED";
+      if (/SET\s+status = 'LIVE'/.test(statement)) {
+        if (rejectReopenForCourtCapacity) {
+          throw Object.assign(
+            new Error("Todas as quadras compatíveis desta modalidade já estão ocupadas neste dia."),
+            { code: "P0001" },
+          );
+        }
+        status = "LIVE";
+      } else if (/SET status = 'FINISHED'/.test(statement)) status = "FINISHED";
       else if (/SET\s+status = 'SCHEDULED'/.test(statement)) status = "SCHEDULED";
       if (/home_score = \$2/.test(statement)) homeScore = Number(parameters?.[1]);
       if (/away_score = \$3/.test(statement)) awayScore = Number(parameters?.[2]);
       rows = [{ id: ID }];
     } else if (/FROM match_context mc/.test(statement)) {
       rows = [{ context: { supports_cards: true } }];
+    } else if (
+      /FROM public\.championship_bracket_matches bm/.test(statement) &&
+      /WHERE bm\.match_id = \$1/.test(statement)
+    ) {
+      rows = [
+        {
+          id: ID,
+          competitionId: ID,
+          phase: bracketPhase,
+          nextBracketMatchId: bracketNextMatchId,
+          hasDownstreamMatch: bracketNextMatchId != null,
+        },
+      ];
+    } else if (
+      /SELECT EXISTS/.test(statement) &&
+      /FROM public\.championship_bracket_matches/.test(statement) &&
+      /competition_id = \$1/.test(statement)
+    ) {
+      rows = [{ hasKnockoutMatches: false }];
     } else if (
       /FROM public.matches m/.test(statement) &&
       /JOIN public.championships/.test(statement)
@@ -338,6 +367,61 @@ test("LAJE-38 HTTP controller coverage uses only synthetic database adapters", a
   );
   assert.notEqual(finishIndex, -1);
   assert.match(executedSql[finishIndex] ?? "", /end_time = now\(\)/);
+
+  bracketNextMatchId = ADMIN_ID;
+  const updatesBeforeBlockedReopen = executedSql.filter(
+    (statement) =>
+      /UPDATE public\.matches SET/.test(statement) && /status = 'LIVE'/.test(statement),
+  ).length;
+  const blockedReopen = await call("/matches/" + ID + "/return-to-live", { method: "POST" });
+  assert.equal(blockedReopen.status, 409);
+  assert.equal(
+    (blockedReopen.body.error as Record<string, unknown>).code,
+    "MATCH_HAS_DOWNSTREAM_RESULT",
+  );
+  assert.equal(status, "FINISHED");
+  assert.equal(
+    executedSql.filter(
+      (statement) =>
+        /UPDATE public\.matches SET/.test(statement) && /status = 'LIVE'/.test(statement),
+    ).length,
+    updatesBeforeBlockedReopen,
+  );
+
+  bracketNextMatchId = null;
+  rejectReopenForCourtCapacity = true;
+  const capacityBlockedReopen = await call("/matches/" + ID + "/return-to-live", {
+    method: "POST",
+  });
+  assert.equal(capacityBlockedReopen.status, 409);
+  assert.equal(
+    (capacityBlockedReopen.body.error as Record<string, unknown>).code,
+    "MATCH_COURT_CAPACITY_CONFLICT",
+  );
+  assert.equal(status, "FINISHED");
+
+  rejectReopenForCourtCapacity = false;
+  const reopened = await call("/matches/" + ID + "/return-to-live", { method: "POST" });
+  assert.equal(reopened.status, 200);
+  assert.equal((reopened.body.data as Record<string, unknown>).status, "LIVE");
+  assert.equal((reopened.body.data as Record<string, unknown>).homeScore, 2);
+  assert.equal((reopened.body.data as Record<string, unknown>).awayScore, 1);
+  const reopenUpdateIndex = executedSql.findLastIndex(
+    (statement) =>
+      /UPDATE public\.matches SET/.test(statement) && /status = 'LIVE'/.test(statement),
+  );
+  assert.notEqual(reopenUpdateIndex, -1);
+  assert.match(executedSql[reopenUpdateIndex] ?? "", /end_time = NULL/);
+  assert.ok(
+    executedSql.some((statement) =>
+      statement.includes("UPDATE public.championship_bracket_matches SET winner_team_id = NULL"),
+    ),
+  );
+  assert.ok(
+    !executedSql
+      .slice(reopenUpdateIndex + 1)
+      .some((statement) => statement.includes("DELETE FROM public.match_sets")),
+  );
 
   // The remaining public-resource reads are still tested with deterministic empty results.
   const publicPaths = [
