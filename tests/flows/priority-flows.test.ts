@@ -349,7 +349,7 @@ test("LAJE-38 completes login, live operations, standings and calendar on isolat
     scheduledSources.some(
       (item) =>
         item.match_id !== IDS.match &&
-        item.matches?.scheduled_date === "2026-11-22" &&
+        item.matches?.scheduled_date === "2026-10-30" &&
         item.matches.sport_id === IDS.sport,
     ),
   );
