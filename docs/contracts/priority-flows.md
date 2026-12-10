@@ -180,6 +180,8 @@ Ao iniciar um jogo, `POST /api/v1/matches/{matchId}/start` preserva o horário p
 
 `POST /api/v1/matches/{matchId}/finish` finaliza um jogo `LIVE`. O payload pode informar o placar final e flags de walkover quando aplicáveis; a implementação deverá executar as regras de domínio e atualizações derivadas de classificação em transação controlada.
 
+Em partidas de mata-mata `async-exact-v8`, o encerramento também propaga o vencedor para o slot seguinte. Quando esse slot ainda não possui partida materializada, a API usa a função de agendamento do chaveamento, que conserva a posição prevista se estiver livre e escolhe uma posição posterior livre dentro do mesmo escopo se houver colisão, sincronizando a posição da partida e da reserva na mesma transação.
+
 ### Autorização
 
 Comandos operacionais exigem Bearer JWT e permissão efetiva `control:EDIT`. A LAJE-85 implementará a identidade/autorização; a LAJE-86 implementará as regras de jogos. A interface pode ocultar botões, mas isso não substitui a autorização da API.
