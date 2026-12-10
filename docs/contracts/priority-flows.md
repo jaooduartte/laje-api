@@ -141,6 +141,8 @@ A resposta usa `MatchDto`, com dados suficientes para páginas públicas e opera
 
 `PATCH /api/v1/matches/{matchId}/representation-mode` aceita `representationMode` com `AUTO` ou `CO`. A operação só é válida para partidas `SCHEDULED`, atualiza o modo de representação e preserva data, horário, quadra e posição de uma realocação manual.
 
+`POST /api/v1/bracket-operations/editable-schedule-slots` retorna uma lista vazia quando a data e a quadra solicitadas não estão configuradas para a modalidade da partida. Essa condição significa que não há horários disponíveis e não deve ser apresentada como erro interno.
+
 ### Iniciar jogo
 
 `POST /api/v1/matches/{matchId}/start` é um comando de domínio. É válido apenas para jogo `SCHEDULED` e deve registrar o início efetivo no backend. Repetição contra um jogo já `LIVE` ou `FINISHED` retorna conflito, sem aplicar transição silenciosa.

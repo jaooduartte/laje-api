@@ -631,6 +631,20 @@ export function createBracketOperationsRouter(authService: AuthService): Router 
         response.status(200).json({ data });
       } catch (error) {
         if (
+          request.params.operation === "editable-schedule-slots" &&
+          typeof error === "object" &&
+          error !== null &&
+          "code" in error &&
+          error.code === "P0001" &&
+          "message" in error &&
+          typeof error.message === "string" &&
+          error.message ===
+            "A quadra selecionada não está disponível para esta modalidade no dia informado."
+        ) {
+          response.status(200).json({ data: [] });
+          return;
+        }
+        if (
           request.params.operation === "reconfiguration-apply" &&
           typeof error === "object" &&
           error !== null &&
