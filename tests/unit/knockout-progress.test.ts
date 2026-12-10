@@ -10,8 +10,12 @@ const QUALIFIED = "9f5c5bfc-c8b5-40a4-992b-7fbd4c67e8aa";
 const TARGET = "d540e4ad-5c41-4b76-9600-ea1535a7c613";
 const SOURCE = "303ad959-dcd0-4df7-8929-fc87127d1f80";
 const NEXT_MATCH = "2b4b2811-98e6-4016-8cc1-cd21cd02095c";
+const CHAMPIONSHIP = "5edbcb36-0864-4a7c-9e89-e72c27c3455f";
 
-function mockKnockoutExecutor(targetOverrides: Record<string, unknown> = {}) {
+function mockKnockoutExecutor(
+  targetOverrides: Record<string, unknown> = {},
+  createdMatchId: string | null = NEXT_MATCH,
+) {
   const calls: { sql: string; params: readonly unknown[] }[] = [];
   const target = {
     id: TARGET,
@@ -24,7 +28,7 @@ function mockKnockoutExecutor(targetOverrides: Record<string, unknown> = {}) {
     competitionId: "d8b25779-3480-45b2-afcc-5a940ba9d007",
     plannedDate: "2026-11-22",
     plannedSlot: 2,
-    plannedQueue: 8,
+    plannedQueue: 5,
     plannedStart: "14:00:00",
     plannedEnd: "15:30:00",
     plannedLocationGroupId: "d3e4007c-6750-4294-a90c-2a3f7c8d3d4e",
@@ -41,8 +45,11 @@ function mockKnockoutExecutor(targetOverrides: Record<string, unknown> = {}) {
     if (sql.includes("WHERE bm.id = $1 FOR UPDATE OF bm")) {
       return { rows: [target], count: 1 };
     }
-    if (sql.includes("INSERT INTO public.matches")) {
-      return { rows: [{ id: NEXT_MATCH }], count: 1 };
+    if (sql.includes("create_championship_knockout_match_schedule")) {
+      return {
+        rows: createdMatchId ? [{ matchId: createdMatchId }] : [],
+        count: createdMatchId ? 1 : 0,
+      };
     }
     return { rows: [], count: 1 };
   };
@@ -54,6 +61,7 @@ function mockKnockoutExecutor(targetOverrides: Record<string, unknown> = {}) {
 
 const finished: DatabaseRow = {
   id: "79f6968d-f8a6-4205-b91d-63e7cb46b399",
+  championshipId: CHAMPIONSHIP,
   homeTeamId: HOME,
   awayTeamId: AWAY,
   homeScore: 3,
@@ -62,22 +70,21 @@ const finished: DatabaseRow = {
   isDoubleWalkover: false,
 };
 
-test("LAJE-150 materializes an exact-v8 next-round fixture with approved date and court", async () => {
+test("LAJE-150 materializes an exact-v8 next-round fixture through the collision-safe scheduler", async () => {
   const { executor, calls } = mockKnockoutExecutor();
   await propagateExistingKnockoutResult(executor, finished);
-  const insert = calls.find((call) => call.sql.includes("INSERT INTO public.matches"));
-  assert.ok(insert, "A partida seguinte precisa ser criada quando ambos finalistas são conhecidos");
-  assert.equal(insert.params[1], HOME);
-  assert.equal(insert.params[2], QUALIFIED);
-  assert.equal(insert.params[3], "Ginásio");
-  assert.equal(insert.params[4], "Quadra 1");
-  assert.equal(insert.params[5], "2026-11-22");
-  assert.equal(insert.params[6], 2);
-  assert.equal(insert.params[7], 8);
-  assert.equal(insert.params[8], "14:00:00");
-  assert.equal(insert.params[9], "15:30:00");
   assert.ok(
-    calls.some((call) => call.sql.includes("SET match_id = $2") && call.params[1] === NEXT_MATCH),
+    calls.some(
+      (call) =>
+        call.sql.includes("create_championship_knockout_match_schedule") &&
+        call.params[0] === CHAMPIONSHIP &&
+        call.params[1] === TARGET,
+    ),
+    "A posição reservada deve ser validada e materializada pelo agendador seguro.",
+  );
+  assert.equal(
+    calls.some((call) => call.sql.includes("INSERT INTO public.matches")),
+    false,
   );
 });
 
@@ -85,8 +92,16 @@ test("LAJE-150 does not materialize a future fixture while a qualifier is unknow
   const { executor, calls } = mockKnockoutExecutor({ awayTeamId: null });
   await propagateExistingKnockoutResult(executor, finished);
   assert.equal(
-    calls.some((call) => call.sql.includes("INSERT INTO public.matches")),
+    calls.some((call) => call.sql.includes("create_championship_knockout_match_schedule")),
     false,
+  );
+});
+
+test("LAJE-150 rejects a next-round fixture the collision-safe scheduler did not create", async () => {
+  const { executor } = mockKnockoutExecutor({}, null);
+  await assert.rejects(
+    propagateExistingKnockoutResult(executor, finished),
+    (error: unknown) => error instanceof Error && error.message.includes("não encontrada"),
   );
 });
 

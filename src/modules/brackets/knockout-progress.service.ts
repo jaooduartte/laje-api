@@ -88,7 +88,6 @@ export async function propagateExistingKnockoutResult(
             bm.planned_court_group_id AS "plannedCourtGroupId",
             bm.planned_location_name AS "plannedLocation",
             bm.planned_court_name AS "plannedCourt",
-            comp.id AS "competitionId",
             ed.payload_snapshot ->> 'exact_preview_algorithm_version' AS "algorithmVersion"
        FROM public.championship_bracket_matches bm
        JOIN public.championship_bracket_competitions comp ON comp.id = bm.competition_id
@@ -188,49 +187,18 @@ export async function propagateExistingKnockoutResult(
     }
 
     const created = await executor.query(
-      `INSERT INTO public.matches (
-          championship_id, division, naipe, sport_id,
-          home_team_id, away_team_id, location, court_name,
-          scheduled_date, scheduled_slot, queue_position,
-          scheduled_start_time, start_time, end_time,
-          season_year, status, supports_cards
-        )
-        SELECT ed.championship_id, comp.division, comp.naipe, comp.sport_id,
-               $2::uuid, $3::uuid, $4::text, $5::text,
-               $6::date, $7::integer, $8::integer,
-               (($6::date + $9::time) AT TIME ZONE 'America/Sao_Paulo'),
-               (($6::date + $9::time) AT TIME ZONE 'America/Sao_Paulo'),
-               (($6::date + $10::time) AT TIME ZONE 'America/Sao_Paulo'),
-               ed.season_year, 'SCHEDULED'::public.match_status,
-               COALESCE(cs.supports_cards, false)
-        FROM public.championship_bracket_competitions comp
-        JOIN public.championship_bracket_editions ed ON ed.id = comp.bracket_edition_id
-        LEFT JOIN public.championship_sports cs
-          ON cs.championship_id = ed.championship_id AND cs.sport_id = comp.sport_id
-        WHERE comp.id = $1 RETURNING id`,
-      [
-        target.competitionId,
-        qualifiedHomeTeamId,
-        qualifiedAwayTeamId,
-        target.plannedLocation,
-        target.plannedCourt,
-        target.plannedDate,
-        target.plannedSlot,
-        target.plannedQueue,
-        target.plannedStart,
-        target.plannedEnd,
-      ],
+      `SELECT public.create_championship_knockout_match_schedule(
+         $1::uuid,
+         $2::uuid
+       ) AS "matchId"`,
+      [String(match.championshipId), String(target.id)],
     );
-    if (created.rows.length !== 1) {
+    if (created.rows.length !== 1 || !created.rows[0]?.matchId) {
       throw new ApiError(
         409,
         "KNOCKOUT_CREATION_FAILED",
         "Competição eliminatória não encontrada.",
       );
     }
-    await executor.query(
-      "UPDATE public.championship_bracket_matches SET match_id = $2 WHERE id = $1",
-      [target.id, created.rows[0]!.id],
-    );
   }
 }

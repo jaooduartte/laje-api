@@ -61,7 +61,7 @@ async function seedFixture(): Promise<void> {
     [IDS.championship, IDS.sport],
   );
   await database.query(
-    "INSERT INTO public.matches (id, championship_id, sport_id, home_team_id, away_team_id, season_year, scheduled_date, queue_position, status) VALUES ($1,$2,$3,$4,$5,2026,'2026-10-30',1,'SCHEDULED')",
+    "INSERT INTO public.matches (id, championship_id, sport_id, home_team_id, away_team_id, season_year, scheduled_date, queue_position, division, naipe, status) VALUES ($1,$2,$3,$4,$5,2026,'2026-10-30',1,'DIVISAO_PRINCIPAL','MASCULINO','SCHEDULED')",
     [IDS.match, IDS.championship, IDS.sport, IDS.home, IDS.away],
   );
   await database.query(
@@ -100,7 +100,7 @@ test("LAJE-38 completes login, live operations, standings and calendar on isolat
     [editionId, IDS.championship],
   );
   await database.query(
-    "INSERT INTO public.championship_bracket_competitions (id, bracket_edition_id, sport_id, naipe, groups_count, qualifiers_per_group) VALUES ($1,$2,$3,'MASCULINO',1,1)",
+    "INSERT INTO public.championship_bracket_competitions (id, bracket_edition_id, sport_id, naipe, division, groups_count, qualifiers_per_group) VALUES ($1,$2,$3,'MASCULINO','DIVISAO_PRINCIPAL',1,1)",
     [competitionId, editionId, IDS.sport],
   );
   await database.query(
@@ -247,9 +247,9 @@ test("LAJE-38 completes login, live operations, standings and calendar on isolat
   await database.query(
     `UPDATE public.championship_bracket_matches
      SET away_team_id = $2,
-         planned_scheduled_date = '2026-11-22',
+         planned_scheduled_date = '2026-10-30',
          planned_scheduled_slot = 2,
-         planned_queue_position = 8,
+         planned_queue_position = 1,
          planned_start_time = '14:00',
          planned_end_time = '15:30',
          planned_location_group_id = 'd3e4007c-6750-4294-a90c-2a3f7c8d3d4e',
@@ -262,6 +262,7 @@ test("LAJE-38 completes login, live operations, standings and calendar on isolat
   await database.transaction(async (transaction) => {
     await propagateExistingKnockoutResult(transaction, {
       id: IDS.match,
+      championshipId: IDS.championship,
       homeTeamId: IDS.home,
       awayTeamId: IDS.away,
       homeScore: 2,
@@ -272,6 +273,7 @@ test("LAJE-38 completes login, live operations, standings and calendar on isolat
   });
   const nextMatch = await database.query(
     `SELECT m.id, m.status, m.scheduled_date::text AS scheduled_date,
+            m.queue_position, bm.planned_queue_position AS planned_queue_position,
             m.location, m.court_name,
             to_char(m.scheduled_start_time AT TIME ZONE 'America/Sao_Paulo', 'HH24:MI') AS planned_start
        FROM public.championship_bracket_matches bm
@@ -281,7 +283,9 @@ test("LAJE-38 completes login, live operations, standings and calendar on isolat
   );
   assert.equal(nextMatch.rows.length, 1);
   assert.equal(nextMatch.rows[0]!.status, "SCHEDULED");
-  assert.equal(nextMatch.rows[0]!.scheduled_date, "2026-11-22");
+  assert.equal(nextMatch.rows[0]!.scheduled_date, "2026-10-30");
+  assert.equal(nextMatch.rows[0]!.queue_position, 2);
+  assert.equal(nextMatch.rows[0]!.planned_queue_position, 2);
   assert.equal(nextMatch.rows[0]!.location, "Ginásio");
   assert.equal(nextMatch.rows[0]!.court_name, "Quadra 1");
   assert.equal(nextMatch.rows[0]!.planned_start, "14:00");
@@ -345,7 +349,7 @@ test("LAJE-38 completes login, live operations, standings and calendar on isolat
     scheduledSources.some(
       (item) =>
         item.match_id !== IDS.match &&
-        item.matches?.scheduled_date === "2026-11-22" &&
+        item.matches?.scheduled_date === "2026-10-30" &&
         item.matches.sport_id === IDS.sport,
     ),
   );
